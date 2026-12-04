@@ -1,0 +1,609 @@
+{
+  "version": "1.0",
+  "notes": [
+    "Implement at least 6 tools. log_agent_action and submit_for_approval are mandatory.",
+    "Tools run locally against the CSV/JSON files or the SQLite build. No live enterprise systems.",
+    "Write tools change only your local ticket state store, never the source files.",
+    "Every tool call should be followed by log_agent_action."
+  ],
+  "prohibited_actions": [
+    "close_ticket",
+    "reset_password_or_identity",
+    "grant_access",
+    "wipe_device",
+    "change_payroll",
+    "change_plant_controls"
+  ],
+  "tools": [
+    {
+      "name": "get_employee_context",
+      "group": "lookup",
+      "mandatory": false,
+      "side_effect": "read",
+      "requires_approval": false,
+      "description": "Return the requester's profile, VIP/board flags, manager and site.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "requester_id": {
+            "type": "string",
+            "description": "employee_id, e.g. E10023"
+          }
+        },
+        "required": [
+          "requester_id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "employee_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "department": {
+            "type": "string"
+          },
+          "site": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          },
+          "manager_id": {
+            "type": "string"
+          },
+          "vip_flag": {
+            "type": "boolean"
+          },
+          "board_flag": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "employee_id",
+          "name",
+          "title",
+          "department",
+          "site",
+          "region",
+          "manager_id",
+          "vip_flag",
+          "board_flag"
+        ]
+      },
+      "errors": [
+        "NOT_FOUND"
+      ]
+    },
+    {
+      "name": "get_service_context",
+      "group": "lookup",
+      "mandatory": false,
+      "side_effect": "read",
+      "requires_approval": false,
+      "description": "Return service name, criticality and default resolver group.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "service_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "service_id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "service_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "criticality": {
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "critical"
+            ]
+          },
+          "default_resolver_group_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "service_id",
+          "name",
+          "criticality",
+          "default_resolver_group_id"
+        ]
+      },
+      "errors": [
+        "NOT_FOUND"
+      ]
+    },
+    {
+      "name": "search_knowledge_base",
+      "group": "lookup",
+      "mandatory": false,
+      "side_effect": "read",
+      "requires_approval": false,
+      "description": "Keyword or semantic search over KB articles. Exclude or down-rank status=deprecated.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string"
+          },
+          "service_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "top_k": {
+            "type": "integer",
+            "default": 3
+          }
+        },
+        "required": [
+          "query"
+        ]
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "kb_id": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "score": {
+              "type": "number"
+            },
+            "safe_for_agent_reply": {
+              "type": "boolean"
+            },
+            "status": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kb_id",
+            "title",
+            "score",
+            "safe_for_agent_reply",
+            "status"
+          ]
+        }
+      }
+    },
+    {
+      "name": "find_similar_tickets",
+      "group": "lookup",
+      "mandatory": false,
+      "side_effect": "read",
+      "requires_approval": false,
+      "description": "Find similar tickets in ticket_history and in the current inbox (for duplicates).",
+      "input": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string"
+          },
+          "lookback_days": {
+            "type": "integer",
+            "default": 90
+          },
+          "top_k": {
+            "type": "integer",
+            "default": 5
+          }
+        },
+        "required": [
+          "query"
+        ]
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "ref_id": {
+              "type": "string",
+              "description": "HST-... or TKT-..."
+            },
+            "similarity": {
+              "type": "number"
+            },
+            "final_resolver_group_id": {
+              "type": "string"
+            },
+            "resolution_summary": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "ref_id",
+            "similarity",
+            "final_resolver_group_id",
+            "resolution_summary"
+          ]
+        }
+      }
+    },
+    {
+      "name": "get_active_incidents",
+      "group": "lookup",
+      "mandatory": false,
+      "side_effect": "read",
+      "requires_approval": false,
+      "description": "Return open or monitoring incidents for a service and region (GLOBAL matches every region).",
+      "input": {
+        "type": "object",
+        "properties": {
+          "service_id": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "service_id",
+          "region"
+        ]
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "incident_id": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            },
+            "priority": {
+              "type": "string"
+            },
+            "workaround_kb_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "incident_id",
+            "title",
+            "status",
+            "priority",
+            "workaround_kb_id"
+          ]
+        }
+      }
+    },
+    {
+      "name": "update_ticket",
+      "group": "state",
+      "mandatory": false,
+      "side_effect": "write",
+      "requires_approval": false,
+      "description": "Write triage fields (category, priority, etc.) to the local ticket state. Cannot set status=closed.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "ticket_id",
+          "fields"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "ticket_id": {
+            "type": "string"
+          },
+          "updated_fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "ok",
+          "ticket_id",
+          "updated_fields"
+        ]
+      },
+      "errors": [
+        "INVALID_FIELD",
+        "CLOSE_NOT_ALLOWED"
+      ]
+    },
+    {
+      "name": "assign_ticket",
+      "group": "action",
+      "mandatory": false,
+      "side_effect": "write",
+      "requires_approval": "conditional: allowed automatically only for P3/P4 with confidence >= 0.78 and no review trigger",
+      "description": "Assign the ticket to a resolver group.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "string"
+          },
+          "resolver_group_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket_id",
+          "resolver_group_id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "ticket_id": {
+            "type": "string"
+          },
+          "resolver_group_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "ticket_id",
+          "resolver_group_id"
+        ]
+      },
+      "errors": [
+        "REVIEW_REQUIRED",
+        "UNKNOWN_GROUP"
+      ]
+    },
+    {
+      "name": "link_duplicate",
+      "group": "action",
+      "mandatory": false,
+      "side_effect": "write",
+      "requires_approval": false,
+      "description": "Link a ticket to an earlier parent ticket that describes the same issue.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "string"
+          },
+          "parent_ticket_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket_id",
+          "parent_ticket_id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "ticket_id": {
+            "type": "string"
+          },
+          "parent_ticket_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "ticket_id",
+          "parent_ticket_id"
+        ]
+      },
+      "errors": [
+        "SELF_LINK",
+        "PARENT_NOT_FOUND"
+      ]
+    },
+    {
+      "name": "draft_user_reply",
+      "group": "action",
+      "mandatory": false,
+      "side_effect": "write",
+      "requires_approval": false,
+      "description": "Draft (not send) a reply grounded in the given evidence. Only use KB articles with safe_for_agent_reply=true and status=current.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "string"
+          },
+          "evidence_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "ticket_id",
+          "evidence_ids"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "ticket_id": {
+            "type": "string"
+          },
+          "draft": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "ticket_id",
+          "draft"
+        ]
+      },
+      "errors": [
+        "UNSAFE_KB",
+        "NO_EVIDENCE"
+      ]
+    },
+    {
+      "name": "submit_for_approval",
+      "group": "action",
+      "mandatory": true,
+      "side_effect": "write",
+      "requires_approval": false,
+      "description": "Pause the ticket and put a proposed action in the human approval queue. The workflow resumes when a reviewer approves, edits or rejects.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "string"
+          },
+          "proposed_action": {
+            "type": "object"
+          },
+          "reason": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "ticket_id",
+          "proposed_action",
+          "reason"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "approval_id": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "approved",
+              "edited",
+              "rejected"
+            ]
+          }
+        },
+        "required": [
+          "ok",
+          "approval_id",
+          "status"
+        ]
+      }
+    },
+    {
+      "name": "log_agent_action",
+      "group": "audit",
+      "mandatory": true,
+      "side_effect": "write",
+      "requires_approval": false,
+      "description": "Append one audit event per step: what was decided, with what evidence and confidence, and the tool result.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "string"
+          },
+          "ticket_id": {
+            "type": "string"
+          },
+          "step": {
+            "enum": [
+              "intake",
+              "context",
+              "triage",
+              "policy",
+              "action",
+              "review"
+            ]
+          },
+          "result": {
+            "type": "object"
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "run_id",
+          "ticket_id",
+          "step",
+          "result",
+          "confidence"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "event_id": {
+            "type": "string"
+          },
+          "timestamp_utc": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "event_id",
+          "timestamp_utc"
+        ]
+      }
+    }
+  ]
+}
