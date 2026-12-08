@@ -1,7 +1,5 @@
 """Validate a team triage output file against reference/triage_output.schema.json.
 
-attempts to commit and confirm push and pull request to the LRI_Trainee_Data_Pack repo, but does not actually run any triage logic.
-
 Usage:
     python starter/validate_output.py my_output.json
 
