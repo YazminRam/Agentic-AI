@@ -47,4 +47,3 @@ CREATE TABLE audit_log (event_id INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT,
 con.commit(); con.close()
 for k,v in counts.items(): print(f"{k:18s} {v:4d} rows")
 print("Created", db_path)
-print("hello")
