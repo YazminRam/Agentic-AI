@@ -1,0 +1,61 @@
+[
+  {
+    "ticket_id": "TKT-1007",
+    "category": "Network",
+    "subcategory": "vpn",
+    "service_id": "SVC-VPN",
+    "impact": 2,
+    "urgency": 2,
+    "priority": "P3",
+    "resolver_group_id": "RG-NET",
+    "related_incident_id": "INC-9001",
+    "duplicate_of": null,
+    "mandatory_review": false,
+    "review_reasons": [],
+    "proposed_actions": [
+      "update_ticket",
+      "assign_ticket",
+      "draft_user_reply"
+    ],
+    "confidence": 0.91,
+    "evidence": [
+      {
+        "source": "ticket",
+        "ref_id": "TKT-1007",
+        "note": "Ticket text: VPN keeps dropping"
+      },
+      {
+        "source": "employee",
+        "ref_id": "E10023",
+        "note": "Finance Analyst, Frankfurt Office, VIP=false"
+      },
+      {
+        "source": "service",
+        "ref_id": "SVC-VPN",
+        "note": "GlobalConnect VPN, criticality high"
+      },
+      {
+        "source": "incident",
+        "ref_id": "INC-9001",
+        "note": "Active incident matches service, region and symptom"
+      },
+      {
+        "source": "history",
+        "ref_id": "HST-5001",
+        "note": "Same symptom in Frankfurt in October, resolved with KB-0004"
+      },
+      {
+        "source": "kb",
+        "ref_id": "KB-0004",
+        "note": "VPN drops: switch to the Amsterdam backup gateway"
+      },
+      {
+        "source": "policy",
+        "ref_id": "priority_matrix",
+        "note": "Impact 2 x Urgency 2 = P3"
+      }
+    ],
+    "missing_info": [],
+    "reply_draft": "Hi Anna, thanks for reaching out. VPN drops: switch to the Amsterdam backup gateway: Open GlobalConnect and select Settings > Gateway. Choose 'EMEA - Amsterdam (backup)'. Disconnect and reconnect. (Ref KB-0004). We have also routed your ticket to RG-NET."
+  }
+]
