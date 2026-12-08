@@ -1,6 +1,5 @@
 """Validate a team triage output file against reference/triage_output.schema.json.
 
-attempts to push and pull to github
 
 Usage:
     python starter/validate_output.py my_output.json
