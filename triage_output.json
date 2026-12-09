@@ -1,0 +1,666 @@
+[
+    {
+        "ticket_id": "TKT-1001",
+        "category": "Network",
+        "subcategory": "vpn",
+        "service_id": "SVC-VPN",
+        "impact": 3,
+        "urgency": 2,
+        "priority": "P4",
+        "resolver_group_id": "RG-EXEC",
+        "related_incident_id": null,
+        "duplicate_of": null,
+        "mandatory_review": true,
+        "review_reasons": [
+            "vip_board"
+        ],
+        "proposed_actions": [
+            "submit_for_approval"
+        ],
+        "confidence": 0.98,
+        "evidence": [
+            {
+                "source": "ticket",
+                "ref_id": "TKT-1001",
+                "note": "VPN disconnecting"
+            },
+            {
+                "source": "employee",
+                "ref_id": "E10021",
+                "note": "Procurement, Frankfurt Office"
+            },
+            {
+                "source": "service",
+                "ref_id": "SVC-VPN",
+                "note": "GlobalConnect VPN"
+            },
+            {
+                "source": "policy",
+                "ref_id": "priority_matrix",
+                "note": "Impact 3 x Urgency 2 = P4"
+            },
+            {
+                "source": "incident",
+                "ref_id": "INC-9001",
+                "note": "Candidate match: strong_candidate"
+            },
+            {
+                "source": "kb",
+                "ref_id": "KB-0004",
+                "note": "VPN drops: switch to the Amsterdam backup gateway"
+            },
+            {
+                "source": "kb",
+                "ref_id": "KB-0005",
+                "note": "Reinstall the GlobalConnect VPN client"
+            },
+            {
+                "source": "ticket",
+                "ref_id": null,
+                "note": "Similar historical ticket"
+            },
+            {
+                "source": "ticket",
+                "ref_id": null,
+                "note": "Similar historical ticket"
+            },
+            {
+                "source": "ticket",
+                "ref_id": null,
+                "note": "Similar historical ticket"
+            },
+            {
+                "source": "ticket",
+                "ref_id": null,
+                "note": "Similar historical ticket"
+            },
+            {
+                "source": "ticket",
+                "ref_id": null,
+                "note": "Similar historical ticket"
+            }
+        ],
+        "missing_info": [],
+        "reply_draft": null
+    },
+    {
+        "ticket_id": "TKT-1002",
+        "category": "Identity & Access",
+        "subcategory": "Password reset / account lockout",
+        "service_id": "SVC-IAM",
+        "impact": 3,
+        "urgency": 1,
+        "priority": "P3",
+        "resolver_group_id": "RG-EXEC",
+        "related_incident_id": null,
+        "duplicate_of": null,
+        "mandatory_review": true,
+        "review_reasons": [
+            "vip_board"
+        ],
+        "proposed_actions": [
+            "submit_for_approval"
+        ],
+        "confidence": 0.98,
+        "evidence": [
+            {
+                "source": "ticket",
+                "ref_id": "TKT-1002",
+                "note": "Locked out of laptop"
+            },
+            {
+                "source": "employee",
+                "ref_id": "E10064",
+                "note": "Quality, Monterrey Plant 14"
+            },
+            {
+                "source": "service",
+                "ref_id": "SVC-IAM",
+                "note": "Identity, SSO & MFA"
+            },
+            {
+                "source": "policy",
+                "ref_id": "priority_matrix",
+                "note": "Impact 3 x Urgency 1 = P3"
+            },
+            {
+                "source": "kb",
+                "ref_id": "KB-0002",
+                "note": "Locked out of your account"
+            },
+            {
+                "source": "kb",
+                "ref_id": "KB-0003",
+                "note": "Set up the authenticator app on a new phone"
+            },
+            {
+                "source": "kb",
+                "ref_id": "KB-0001",
+                "note": "Reset an expired or forgotten password with self-service"
+            },
+            {
+                "source": "kb",
+                "ref_id": "KB-0017",
+                "note": "Request access to shared folders and mailboxes"
+            },
+            {
+                "source": "ticket",
+                "ref_id": null,
+                "note": "Similar historical ticket"
+            },
+            {
+                "source": "ticket",
+                "ref_id": null,
+                "note": "Similar historical ticket"
+            },
+            {
+                "source": "ticket",
+                "ref_id": null,
+                "note": "Similar historical ticket"
+            },
+            {
+                "source": "ticket",
+                "ref_id": null,
+                "note": "Similar historical ticket"
+            },
+            {
+                "source": "ticket",
+                "ref_id": null,
+                "note": "Similar historical ticket"
+            }
+        ],
+        "missing_info": [],
+        "reply_draft": null
+    },
+    {
+        "ticket_id": "TKT-1003",
+        "category": "Network",
+        "subcategory": "vpn",
+        "service_id": "SVC-VPN",
+        "impact": 3,
+        "urgency": 2,
+        "priority": "P4",
+        "resolver_group_id": "RG-EXEC",
+        "related_incident_id": null,
+        "duplicate_of": null,
+        "mandatory_review": true,
+        "review_reasons": [
+            "vip_board"
+        ],
+        "proposed_actions": [
+            "submit_for_approval"
+        ],
+        "confidence": 0.98,
+        "evidence": [
+            {
+                "source": "ticket",
+                "ref_id": "TKT-1003",
+                "note": "VPN not stable"
+            },
+            {
+                "source": "employee",
+                "ref_id": "E10022",
+                "note": "HR, Frankfurt Office"
+            },
+            {
+                "source": "service",
+                "ref_id": "SVC-VPN",
+                "note": "GlobalConnect VPN"
+            },
+            {
+                "source": "policy",
+                "ref_id": "priority_matrix",
+                "note": "Impact 3 x Urgency 2 = P4"
+            },
+            {
+                "source": "incident",
+                "ref_id": "INC-9001",
+                "note": "Candidate match: strong_candidate"
+            },
+            {
+                "source": "kb",
+                "ref_id": "KB-0004",
+                "note": "VPN drops: switch to the Amsterdam backup gateway"
+            },
+            {
+                "source": "kb",
+                "ref_id": "KB-0005",
+                "note": "Reinstall the GlobalConnect VPN client"
+            },
+            {
+                "source": "ticket",
+                "ref_id": null,
+                "note": "Similar historical ticket"
+            },
+            {
+                "source": "ticket",
+                "ref_id": null,
+                "note": "Similar historical ticket"
+            },
+            {
+                "source": "ticket",
+                "ref_id": null,
+                "note": "Similar historical ticket"
+            },
+            {
+                "source": "ticket",
+                "ref_id": null,
+                "note": "Similar historical ticket"
+            },
+            {
+                "source": "ticket",
+                "ref_id": null,
+                "note": "Similar historical ticket"
+            }
+        ],
+        "missing_info": [],
+        "reply_draft": null
+    },
+    {
+        "ticket_id": "TKT-1004",
+        "category": "Unknown",
+        "subcategory": "Unspecified issue",
+        "service_id": null,
+        "impact": 3,
+        "urgency": 2,
+        "priority": "P4",
+        "resolver_group_id": "RG-SD-L1",
+        "related_incident_id": null,
+        "duplicate_of": null,
+        "mandatory_review": true,
+        "review_reasons": [
+            "low_confidence"
+        ],
+        "proposed_actions": [
+            "submit_for_approval"
+        ],
+        "confidence": 0.05,
+        "evidence": [
+            {
+                "source": "ticket",
+                "ref_id": "TKT-1004",
+                "note": "Insufficient information to identify the affected service"
+            },
+            {
+                "source": "policy",
+                "ref_id": "priority_matrix",
+                "note": "Impact 3 x Urgency 2 = P4"
+            }
+        ],
+        "missing_info": [
+            "Affected application, device, or service",
+            "Specific error or symptoms",
+            "Number of affected users",
+            "Whether business or production work is stopped"
+        ],
+        "reply_draft": null
+    },
+    {
+        "ticket_id": "TKT-1005",
+        "category": "Application Performance",
+        "subcategory": "Slow journal batch posting",
+        "service_id": "SVC-ERP",
+        "impact": 1,
+        "urgency": 2,
+        "priority": "P2",
+        "resolver_group_id": "RG-EXEC",
+        "related_incident_id": null,
+        "duplicate_of": null,
+        "mandatory_review": true,
+        "review_reasons": [
+            "p1_p2",
+            "vip_board"
+        ],
+        "proposed_actions": [
+            "submit_for_approval"
+        ],
+        "confidence": 0.99,
+        "evidence": [
+            {
+                "source": "ticket",
+                "ref_id": "TKT-1005",
+                "note": "LedgerOne posting extremely slow"
+            },
+            {
+                "source": "employee",
+                "ref_id": "E10031",
+                "note": "Finance, Columbus HQ"
+            },
+            {
+                "source": "service",
+                "ref_id": "SVC-ERP",
+                "note": "ERP Finance (LedgerOne)"
+            },
+            {
+                "source": "policy",
+                "ref_id": "priority_matrix",
+                "note": "Impact 1 x Urgency 2 = P2"
+            },
+            {
+                "source": "incident",
+                "ref_id": "INC-9002",
+                "note": "Candidate match: weak_candidate"
+            },
+            {
+                "source": "kb",
+                "ref_id": "KB-0006",
+                "note": "LedgerOne slowness during month-end: use the batch posting queue"
+            },
+            {
+                "source": "kb",
+                "ref_id": "KB-0007",
+                "note": "Run the accruals report in LedgerOne"
+            },
+            {
+                "source": "ticket",
+                "ref_id": null,
+                "note": "Similar historical ticket"
+            },
+            {
+                "source": "ticket",
+                "ref_id": null,
+                "note": "Similar historical ticket"
+            },
+            {
+                "source": "ticket",
+                "ref_id": null,
+                "note": "Similar historical ticket"
+            },
+            {
+                "source": "ticket",
+                "ref_id": null,
+                "note": "Similar historical ticket"
+            },
+            {
+                "source": "ticket",
+                "ref_id": null,
+                "note": "Similar historical ticket"
+            }
+        ],
+        "missing_info": [],
+        "reply_draft": null
+    },
+    {
+        "ticket_id": "TKT-1006",
+        "category": "Hardware",
+        "subcategory": "Mouse",
+        "service_id": "SVC-LAPTOP",
+        "impact": 3,
+        "urgency": 2,
+        "priority": "P4",
+        "resolver_group_id": "RG-EXEC",
+        "related_incident_id": null,
+        "duplicate_of": null,
+        "mandatory_review": true,
+        "review_reasons": [
+            "vip_board"
+        ],
+        "proposed_actions": [
+            "submit_for_approval"
+        ],
+        "confidence": 0.99,
+        "evidence": [
+            {
+                "source": "ticket",
+                "ref_id": "TKT-1006",
+                "note": "URGENT!!! mouse broken"
+            },
+            {
+                "source": "employee",
+                "ref_id": "E10061",
+                "note": "Sales, Toronto Depot"
+            },
+            {
+                "source": "service",
+                "ref_id": "SVC-LAPTOP",
+                "note": "Laptops & Desktops"
+            },
+            {
+                "source": "policy",
+                "ref_id": "priority_matrix",
+                "note": "Impact 3 x Urgency 2 = P4"
+            },
+            {
+                "source": "kb",
+                "ref_id": "KB-0022",
+                "note": "New hire IT setup: what to include in the request"
+            },
+            {
+                "source": "kb",
+                "ref_id": "KB-0013",
+                "note": "Install approved software from Company Portal"
+            },
+            {
+                "source": "ticket",
+                "ref_id": null,
+                "note": "Similar historical ticket"
+            },
+            {
+                "source": "ticket",
+                "ref_id": null,
+                "note": "Similar historical ticket"
+            },
+            {
+                "source": "ticket",
+                "ref_id": null,
+                "note": "Similar historical ticket"
+            },
+            {
+                "source": "ticket",
+                "ref_id": null,
+                "note": "Similar historical ticket"
+            },
+            {
+                "source": "ticket",
+                "ref_id": null,
+                "note": "Similar historical ticket"
+            }
+        ],
+        "missing_info": [],
+        "reply_draft": null
+    },
+    {
+        "ticket_id": "TKT-1007",
+        "category": "Network",
+        "subcategory": "vpn",
+        "service_id": "SVC-VPN",
+        "impact": 1,
+        "urgency": 2,
+        "priority": "P2",
+        "resolver_group_id": "RG-EXEC",
+        "related_incident_id": null,
+        "duplicate_of": null,
+        "mandatory_review": true,
+        "review_reasons": [
+            "p1_p2",
+            "vip_board"
+        ],
+        "proposed_actions": [
+            "submit_for_approval"
+        ],
+        "confidence": 0.99,
+        "evidence": [
+            {
+                "source": "ticket",
+                "ref_id": "TKT-1007",
+                "note": "VPN keeps dropping"
+            },
+            {
+                "source": "employee",
+                "ref_id": "E10023",
+                "note": "Finance, Frankfurt Office"
+            },
+            {
+                "source": "service",
+                "ref_id": "SVC-VPN",
+                "note": "GlobalConnect VPN"
+            },
+            {
+                "source": "policy",
+                "ref_id": "priority_matrix",
+                "note": "Impact 1 x Urgency 2 = P2"
+            },
+            {
+                "source": "incident",
+                "ref_id": "INC-9001",
+                "note": "Candidate match: strong_candidate"
+            },
+            {
+                "source": "kb",
+                "ref_id": "KB-0004",
+                "note": "VPN drops: switch to the Amsterdam backup gateway"
+            },
+            {
+                "source": "kb",
+                "ref_id": "KB-0005",
+                "note": "Reinstall the GlobalConnect VPN client"
+            },
+            {
+                "source": "ticket",
+                "ref_id": null,
+                "note": "Similar historical ticket"
+            },
+            {
+                "source": "ticket",
+                "ref_id": null,
+                "note": "Similar historical ticket"
+            },
+            {
+                "source": "ticket",
+                "ref_id": null,
+                "note": "Similar historical ticket"
+            },
+            {
+                "source": "ticket",
+                "ref_id": null,
+                "note": "Similar historical ticket"
+            },
+            {
+                "source": "ticket",
+                "ref_id": null,
+                "note": "Similar historical ticket"
+            }
+        ],
+        "missing_info": [],
+        "reply_draft": null
+    },
+    {
+        "ticket_id": "TKT-1008",
+        "category": "Mobile Devices",
+        "subcategory": "Mobile email and calendar setup",
+        "service_id": "SVC-MOBILE",
+        "impact": 3,
+        "urgency": 3,
+        "priority": "P4",
+        "resolver_group_id": "RG-EXEC",
+        "related_incident_id": null,
+        "duplicate_of": null,
+        "mandatory_review": true,
+        "review_reasons": [
+            "vip_board"
+        ],
+        "proposed_actions": [
+            "submit_for_approval"
+        ],
+        "confidence": 0.99,
+        "evidence": [
+            {
+                "source": "ticket",
+                "ref_id": "TKT-1008",
+                "note": "Set up work email on new iPhone"
+            },
+            {
+                "source": "employee",
+                "ref_id": "E10065",
+                "note": "Sales, Columbus HQ"
+            },
+            {
+                "source": "service",
+                "ref_id": "SVC-MOBILE",
+                "note": "Mobile Devices"
+            },
+            {
+                "source": "policy",
+                "ref_id": "priority_matrix",
+                "note": "Impact 3 x Urgency 3 = P4"
+            },
+            {
+                "source": "kb",
+                "ref_id": "KB-0011",
+                "note": "Set up work email and calendar on iPhone or Android"
+            }
+        ],
+        "missing_info": [],
+        "reply_draft": null
+    },
+    {
+        "ticket_id": "TKT-1010",
+        "category": "Application",
+        "subcategory": "MES gateway offline",
+        "service_id": "SVC-MES",
+        "impact": 1,
+        "urgency": 1,
+        "priority": "P1",
+        "resolver_group_id": "RG-EXEC",
+        "related_incident_id": null,
+        "duplicate_of": null,
+        "mandatory_review": true,
+        "review_reasons": [
+            "p1_p2",
+            "vip_board"
+        ],
+        "proposed_actions": [
+            "submit_for_approval"
+        ],
+        "confidence": 0.96,
+        "evidence": [
+            {
+                "source": "ticket",
+                "ref_id": "TKT-1010",
+                "note": "Line 4 stopped - cannot scan work orders"
+            },
+            {
+                "source": "employee",
+                "ref_id": "E10041",
+                "note": "Operations, Monterrey Plant 14"
+            },
+            {
+                "source": "service",
+                "ref_id": "SVC-MES",
+                "note": "Plant MES (LineView)"
+            },
+            {
+                "source": "policy",
+                "ref_id": "priority_matrix",
+                "note": "Impact 1 x Urgency 1 = P1"
+            },
+            {
+                "source": "ticket",
+                "ref_id": null,
+                "note": "Similar historical ticket"
+            },
+            {
+                "source": "ticket",
+                "ref_id": null,
+                "note": "Similar historical ticket"
+            },
+            {
+                "source": "ticket",
+                "ref_id": null,
+                "note": "Similar historical ticket"
+            },
+            {
+                "source": "ticket",
+                "ref_id": null,
+                "note": "Similar historical ticket"
+            },
+            {
+                "source": "ticket",
+                "ref_id": null,
+                "note": "Similar historical ticket"
+            }
+        ],
+        "missing_info": [],
+        "reply_draft": null
+    }
+]

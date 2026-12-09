@@ -1,0 +1,12 @@
+resolver_group_id,name,scope,hours,services
+RG-SD-L1,Service Desk L1,"General questions, how-to requests and tickets with too little information to route.",24x7,SVC-*
+RG-EUC,End User Computing,"Laptops, desktops, peripherals, mobile devices, printers, software installs, new hire equipment.",Business hours per region,SVC-LAPTOP;SVC-MOBILE;SVC-PRINT
+RG-NET,Network & VPN,"VPN, site network and Wi-Fi.",24x7,SVC-VPN;SVC-WIFI
+RG-IAM,Identity & Access,"Account lockouts, passwords, MFA, access requests, privileged access.",24x7,SVC-IAM
+RG-COLLAB,Collaboration & Email,"Email, calendar, shared mailboxes, Teams and Teams Rooms.",Business hours per region,SVC-EMAIL;SVC-COLLAB
+RG-ERP,ERP Finance Apps,LedgerOne functional and technical support.,Extended hours during close,SVC-ERP
+RG-HRIT,HR & Payroll Systems,PayCore and PeopleHub.,"Business hours, on-call for payroll runs",SVC-PAY;SVC-HR
+RG-MFG,Manufacturing Systems,LineView MES and plant system integrations. On-call for line-down events.,24x7,SVC-MES
+RG-BIZAPP,Business Apps (CRM & Field),Ridgeline CRM and FieldServe.,Business hours per region,SVC-CRM;SVC-FIELD
+RG-SOC,Security Operations Center,"Phishing, malware, lost devices, data exposure and suspicious sign-ins.",24x7,SVC-SEC
+RG-EXEC,Executive Support,"White-glove support for VIPs, the executive office and the board. Coordinates with specialist groups.",24x7,SVC-*
