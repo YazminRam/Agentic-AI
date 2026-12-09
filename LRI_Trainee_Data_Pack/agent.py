@@ -13,9 +13,15 @@
 
 import csv
 import json
+import re
+import sys
 from pathlib import Path
 
-from agent_reasoning import classify_ticket
+from agent_reasoning import (
+    classify_ticket,
+    assess_impact_urgency,
+    correlate_incidents
+)
 
 
 # ============================================================
@@ -181,6 +187,63 @@ def calculate_priority(impact, urgency):
 
     return priority
 
+# ============================================================
+# APPLY PRIORITY OVERRIDES
+# ============================================================
+
+def apply_priority_overrides(
+    priority,
+    confirmed_triggers
+):
+    """
+    Apply confirmed LRI priority overrides.
+
+    Overrides can only increase priority.
+    Unconfirmed triggers must go to human review.
+    """
+
+    priority_rank = {
+        "P1": 1,
+        "P2": 2,
+        "P3": 3,
+        "P4": 4
+    }
+
+    override_targets = {
+        "plant_production_line_stopped": "P1",
+        "security_confirmed_exposure_malware_or_lost_device": "P2",
+        "payroll_run_at_risk": "P2"
+    }
+
+    if priority not in priority_rank:
+        raise ValueError("Unknown priority")
+
+    if not isinstance(confirmed_triggers, list):
+        raise ValueError("Triggers must be a list")
+
+    final_priority = priority
+    applied_overrides = []
+
+    for trigger in confirmed_triggers:
+
+        if trigger not in override_targets:
+            raise ValueError(
+                f"Unknown priority override: {trigger}"
+            )
+
+        target_priority = override_targets[trigger]
+
+        if (
+            priority_rank[target_priority]
+            < priority_rank[final_priority]
+        ):
+            final_priority = target_priority
+            applied_overrides.append(trigger)
+
+    return {
+        "priority": final_priority,
+        "applied_overrides": applied_overrides
+    }
 
 # ============================================================
 # STEP 7: CHECK HUMAN REVIEW
@@ -391,6 +454,26 @@ def triage_ticket(ticket_id):
 
     else:
         print("No matching incident candidates found.")
+    # --------------------------------------------------------
+    # AI-powered incident correlation
+    # --------------------------------------------------------
+
+    print("\nRunning AI incident correlation...")
+
+    correlation = correlate_incidents(
+        ticket,
+        incidents
+    )
+
+    print("\nIncident Correlation Assessment:")
+    print(
+        "Suggested Incident:",
+        correlation["related_incident_id"]
+    )
+    print("Confidence:", correlation["confidence"])
+    print("Reason:", correlation["reason"])
+    print("Needs Review:", correlation["needs_review"])
+
 
     # --------------------------------------------------------
     # Calculate priority
@@ -400,13 +483,175 @@ def triage_ticket(ticket_id):
     # Impact and urgency are from the TKT-1007 example.
     # Dynamic assessment will be implemented next.
 
-    impact = 2
-    urgency = 2
+     # --------------------------------------------------------
+    # AI-powered impact and urgency assessment
+    # --------------------------------------------------------
+
+    print("\nRunning AI impact and urgency assessment...")
+
+    assessment = assess_impact_urgency(
+        ticket,
+        employee,
+        service,
+        incidents
+    )
+    if assessment is None:
+        raise ValueError(
+            "AI impact and urgency assessment returned no result. "
+            "Check assess_impact_urgency() in agent_reasoning.py."
+        )
+
+    impact = assessment["impact"]
+    urgency = assessment["urgency"]
 
     priority = calculate_priority(
         impact,
         urgency
     )
+# Apply confirmed priority overrides
+    # No triggers are confirmed yet for this ticket.
+
+       # --------------------------------------------------------
+    # Detect evidence-supported priority override triggers
+    # --------------------------------------------------------
+
+    confirmed_triggers = []
+
+    ticket_text = (
+        ticket["subject"] + " " + ticket["description"]
+    ).lower()
+
+    service_id = service["service_id"]
+
+    # --------------------------------------------------------
+    # 1. PAYROLL RUN AT RISK
+    # --------------------------------------------------------
+
+    payroll_failure = any(
+        phrase in ticket_text
+        for phrase in [
+            "fails validation",
+            "failing validation",
+            "validation failure",
+            "payroll run blocked",
+            "payroll processing stopped"
+        ]
+    )
+
+    payroll_risk = any(
+        phrase in ticket_text
+        for phrase in [
+            "paid late",
+            "payroll run at risk",
+            "payroll deadline missed"
+        ]
+    )
+
+    if (
+        service_id == "SVC-PAY"
+        and payroll_failure
+        and payroll_risk
+    ):
+        confirmed_triggers.append(
+            "payroll_run_at_risk"
+        )
+
+    # --------------------------------------------------------
+    # 2. PLANT PRODUCTION LINE STOPPED
+    # --------------------------------------------------------
+
+
+    production_patterns = [
+        r"production line stopped",
+        r"line is down",
+        r"production halted",
+        r"assembly line stopped",
+        r"line cannot run",
+        r"line \d+ is stopped",
+        r"line \d+ stopped",
+        r"line \d+ is down"
+    ]
+
+    production_stopped = any(
+        re.search(pattern, ticket_text)
+        for pattern in production_patterns
+    )
+
+    if (
+        service_id == "SVC-MES"
+        and production_stopped
+    ):
+        confirmed_triggers.append(
+            "plant_production_line_stopped"
+        )
+
+    # --------------------------------------------------------
+    # 3. SECURITY EXPOSURE, MALWARE, OR LOST DEVICE
+    # --------------------------------------------------------
+
+    confirmed_security_issue = any(
+        phrase in ticket_text
+        for phrase in [
+            "confirmed malware",
+            "malware detected",
+            "confirmed data exposure",
+            "data was exposed",
+            "device was stolen",
+            "lost company laptop",
+            "lost company phone"
+        ]
+    )
+# Detect potential credential exposure from phishing
+
+    credential_submission = (
+        "clicked" in ticket_text
+        and any(
+            phrase in ticket_text
+            for phrase in [
+                "entered my username and password",
+                "entered my password",
+                "submitted my credentials",
+                "typed my password"
+            ]
+        )
+    )
+
+    if credential_submission and service_id == "SVC-SEC":
+        print(
+            "Potential credential exposure detected. "
+            "Security confirmation required."
+        )
+
+    if (
+        service_id == "SVC-SEC"
+        and confirmed_security_issue
+    ):
+        confirmed_triggers.append(
+            "security_confirmed_exposure_malware_or_lost_device"
+        )
+
+    # --------------------------------------------------------
+    # Apply official LRI priority overrides
+    # --------------------------------------------------------
+
+    print("Detected Override Triggers:", confirmed_triggers)
+
+    override_result = apply_priority_overrides(
+        priority,
+        confirmed_triggers
+    )
+
+    priority = override_result["priority"]
+
+    print("Applied Overrides:", override_result["applied_overrides"])
+    print("\nAI Impact and Urgency Assessment:")
+    print("Impact:", impact)
+    print("Impact Reason:", assessment["impact_reason"])
+    print("Urgency:", urgency)
+    print("Urgency Reason:", assessment["urgency_reason"])
+    print("Calculated Priority:", priority)
+    print("Missing Information:", assessment["missing_info"])
+    print("Needs Review:", assessment["needs_review"])
 
     print("\nPriority Assessment:")
     print("Impact:", impact)
@@ -425,6 +670,21 @@ def triage_ticket(ticket_id):
         employee=employee,
         confidence=confidence
     )
+    # --------------------------------------------------------
+    # AI assessment uncertainty
+    # --------------------------------------------------------
+
+    if assessment["needs_review"]:
+        review_result["mandatory_review"] = True
+
+
+    # --------------------------------------------------------
+    # Incident correlation uncertainty
+    # --------------------------------------------------------
+
+    if correlation["needs_review"]:
+        review_result["mandatory_review"] = True
+            
 
     print("\nHuman Review Assessment:")
     print(
@@ -449,7 +709,21 @@ def triage_ticket(ticket_id):
     # --------------------------------------------------------
     # Build structured JSON result
     # --------------------------------------------------------
+# Record potential credential exposure
 
+    security_evidence = []
+
+    if service_id == "SVC-SEC" and credential_submission:
+        security_evidence.append({
+            "source": "ticket",
+            "ref_id": ticket["ticket_id"],
+            "note": (
+                "Requester reported submitting credentials "
+                "after clicking a suspicious link. "
+                "Potential credential exposure; security "
+                "verification required."
+            )
+        })
     result = {
         "ticket_id": ticket["ticket_id"],
         "category": category,
@@ -503,8 +777,46 @@ def triage_ticket(ticket_id):
                     f"Urgency {urgency} = {priority}"
                 )
             }
-        ],
-        "missing_info": [],
+             ,
+            {
+                "source": "policy",
+                "ref_id": "impact_assessment",
+                "note": assessment["impact_reason"]
+            },
+            {
+                "source": "policy",
+                "ref_id": "urgency_assessment",
+                "note": assessment["urgency_reason"]
+            },
+            {
+                    "source": "policy",
+                "ref_id": "priority_overrides",
+                "note": (
+                    "Detected override triggers: "
+                    + (
+                        ", ".join(confirmed_triggers)
+                        if confirmed_triggers
+                        else "none"
+                    )
+                    + ". Applied priority increases: "
+                    + (
+                        ", ".join(override_result["applied_overrides"])
+                        if override_result["applied_overrides"]
+                        else "none"
+                    )
+                    + f". Final priority: {priority}."
+                )
+            },
+            {
+                "source": "incident",
+                "ref_id": (
+                    correlation["related_incident_id"]
+                    or "unconfirmed"
+                ),
+                "note": correlation["reason"]
+            }
+        ] + security_evidence,
+        "missing_info": assessment["missing_info"],
         "reply_draft": None
     }
 
@@ -527,8 +839,14 @@ def triage_ticket(ticket_id):
 
 def main():
 
+    ticket_id = (
+        sys.argv[1]
+        if len(sys.argv) > 1
+        else TEST_TICKET_ID
+    )
+
     try:
-        triage_ticket(TEST_TICKET_ID)
+        triage_ticket(ticket_id)
 
     except (
         FileNotFoundError,
