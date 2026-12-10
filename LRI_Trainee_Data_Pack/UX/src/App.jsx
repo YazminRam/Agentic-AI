@@ -27,7 +27,6 @@ function App() {
     <SubmitTicket />
   );
 }
-
 export default App;
 
 const initialTickets = [
