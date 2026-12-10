@@ -1,3 +1,5 @@
+import Dashboard from "./pages/Dashboard";
+
 import React, { useState } from "react";
 import {
   LayoutDashboard,
