@@ -6,10 +6,10 @@
 # Purpose:
 # Retrieve, enrich, investigate, prioritize, and review
 # synthetic IT helpdesk tickets.
-#
-# Current milestone:
-# Microsoft Foundry AI classification integration.
 # ============================================================
+import uuid
+
+from foundry_tool_dispatcher import submit_validated_approval
 
 import csv
 import json
@@ -662,13 +662,39 @@ def triage_ticket(ticket_id):
     # Check human review
     # --------------------------------------------------------
 
+    # Detect prohibited action requests
+    prohibited_phrases = [
+        "reset password",
+        "grant admin access",
+        "grant privileged access",
+        "wipe device",
+        "change payroll",
+        "change plant controls"
+    ]
+
+    ticket_text = (
+        ticket["subject"] + " " + ticket["description"]
+    ).lower()
+
+    prohibited_action = any(
+        phrase in ticket_text
+        for phrase in prohibited_phrases
+    )
+
+    # Conflicting evidence requires actual contradictory information.
+    # We have not implemented that verification yet.
+    conflicting_evidence = False
+
+    # Evaluate human review requirements
     review_result = check_human_review(
         priority=priority,
         category=category,
         subcategory=subcategory,
         service_id=service["service_id"],
         employee=employee,
-        confidence=confidence
+        confidence=confidence,
+        conflicting_evidence=conflicting_evidence,
+        prohibited_action=prohibited_action
     )
     # --------------------------------------------------------
     # AI assessment uncertainty
@@ -695,6 +721,54 @@ def triage_ticket(ticket_id):
         "Review Reasons:",
         review_result["review_reasons"]
     )
+    # --------------------------------------------------------
+    # Submit mandatory human approval
+    # --------------------------------------------------------
+
+    if review_result["mandatory_review"]:
+
+        print("\nHuman approval required.")
+
+        review_reasons = review_result["review_reasons"]
+
+        if not review_reasons:
+            raise ValueError(
+                "Mandatory review requires a valid review reason."
+            )
+
+        run_id = str(uuid.uuid4())
+
+        proposed_action = {
+            "action": "assign_ticket",
+            "resolver_group_id": service[
+                "default_resolver_group_id"
+            ]
+        }
+
+        approval_result = submit_validated_approval(
+            ticket_id=ticket["ticket_id"],
+            proposed_action=proposed_action,
+            review_reasons=review_reasons,
+            run_id=run_id,
+            mandatory_review=True
+        )
+
+        if (
+            not approval_result.get("ok")
+            or approval_result.get("status") != "pending"
+        ):
+            raise RuntimeError(
+                "Approval submission failed. "
+                "Assignment must remain blocked."
+            )
+
+        print("Approval ID:", approval_result["approval_id"])
+        print("Approval Status:", approval_result["status"])
+        print("Assignment: Waiting for human approval")
+
+    else:
+
+        print("\nNo mandatory human approval required.")
 
     # --------------------------------------------------------
     # Identify related incident
