@@ -12,13 +12,13 @@ function TicketForm() {
   });
 
   function handleChange(event) {
-    const { name, value } = event.target;
+  const { name, value } = event.target;
 
-    setFormData((previous) => ({
-      ...previous,
-      value,
-    }));
-  }
+  setFormData((previous) => ({
+    ...previous,
+    [name]: value,
+  }));
+}
 
   function handleSubmit(event) {
     event.preventDefault();
