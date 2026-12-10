@@ -1,4 +1,3 @@
-import Dashboard from "./pages/Dashboard";
 
 import React, { useState } from "react";
 import {
@@ -9,27 +8,16 @@ import {
   Users,
   Zap,
   Clock,
-  Paperclip,
-  Send,
-  ChevronDown,
-  Network,
-  CircleHelp,
-  Menu,
-  X,
-  Bot,
   Activity,
   ShieldCheck,
+  ArrowUpRight,
+  Search,
+  Filter,
+  ChevronDown,
+  MoreHorizontal,
 } from "lucide-react";
+
 import "./App.css";
-
-import SubmitTicket from "./pages/SubmitTicket.jsx";
-
-function App() {
-  return (
-    <SubmitTicket />
-  );
-}
-export default App;
 
 const initialTickets = [
   {
@@ -42,23 +30,30 @@ const initialTickets = [
   {
     time: "Nov 30, 12:37",
     id: "TKT-1049",
-    activity: "Pending approval – Payroll access request",
+    activity: "Payroll access request",
     priority: "P2",
     status: "Awaiting Approval",
   },
   {
     time: "Nov 30, 11:09",
     id: "TKT-1023",
-    activity: "Pending approval – LedgerOne posting is slow",
+    activity: "LedgerOne posting is slow",
     priority: "P2",
     status: "Awaiting Approval",
   },
   {
     time: "Nov 30, 10:22",
     id: "TKT-1014",
-    activity: "Pending approval – Suspicious email received",
+    activity: "Suspicious email received",
     priority: "P2",
     status: "Awaiting Approval",
+  },
+  {
+    time: "Nov 29, 16:45",
+    id: "TKT-1002",
+    activity: "Network connectivity issue resolved",
+    priority: "P3",
+    status: "Completed",
   },
 ];
 
@@ -86,20 +81,24 @@ function Header({ page, navigate }) {
           className={page === "dashboard" ? "nav-active" : ""}
           onClick={() => navigate("dashboard")}
         >
-          <LayoutDashboard size={16} /> Dashboard
+          <LayoutDashboard size={16} />
+          Dashboard
         </button>
+
         <button
           className={page === "submit" ? "nav-active" : ""}
           onClick={() => navigate("submit")}
         >
-          <Ticket size={16} /> Submit Ticket
+          <Ticket size={16} />
+          Submit Ticket
         </button>
       </nav>
 
-      <button className="notification">
+      <button className="notification" aria-label="Notifications">
         <Bell size={20} />
         <i />
       </button>
+
       <div className="profile">
         <div className="avatar">BM</div>
         <span>Bernal Moreno, V.</span>
@@ -109,337 +108,311 @@ function Header({ page, navigate }) {
   );
 }
 
-function StatCard({ icon: Icon, label, value, color, sub }) {
+function StatCard({ icon: Icon, title, value, change, color }) {
   return (
     <div className="stat-card">
       <div className={`stat-icon ${color}`}>
-        <Icon size={32} />
+        <Icon size={27} />
       </div>
-      <div>
-        <span>{label}</span>
-        <h2>
-          {value} <small>{sub}</small>
-        </h2>
+
+      <div className="stat-info">
+        <span>{title}</span>
+
+        <div className="stat-value-row">
+          <h2>{value}</h2>
+
+          {change && (
+            <small>
+              <ArrowUpRight size={13} />
+              {change}
+            </small>
+          )}
+        </div>
       </div>
     </div>
   );
 }
 
-function Dashboard({ tickets }) {
-  const [filter, setFilter] = useState("All Activity");
+function TicketChart() {
+  const legend = [
+    { label: "Auto-Routed", value: 34, percent: "57%", color: "#61C2F9" },
+    { label: "Pending Approval", value: 8, percent: "13%", color: "#C2A0F5" },
+    { label: "In Progress", value: 12, percent: "20%", color: "#21388D" },
+    { label: "Completed", value: 6, percent: "10%", color: "#A5A3F5" },
+  ];
 
-  const filteredTickets = tickets.filter((t) => {
-    if (filter === "Approvals") return t.status === "Awaiting Approval";
-    if (filter === "Agent Activity") return t.status !== "Awaiting Approval";
-    return true;
+  return (
+    <section className="panel chart-panel">
+      <div className="panel-heading">
+        <div>
+          <h3>
+            <Activity size={19} />
+            Ticket Status
+          </h3>
+          <p>Overview of submitted tickets</p>
+        </div>
+
+        <button className="icon-button" aria-label="More chart options">
+          <MoreHorizontal size={20} />
+        </button>
+      </div>
+
+      <div className="chart-content">
+        <div className="donut">
+          <div className="donut-center">
+            <strong>60</strong>
+            <span>Total Tickets</span>
+          </div>
+        </div>
+
+        <div className="chart-legend">
+          {legend.map((item) => (
+            <div className="legend-item" key={item.label}>
+              <i style={{ background: item.color }} />
+              <span>{item.label}</span>
+              <strong>{item.value}</strong>
+              <small>{item.percent}</small>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="chart-footer">
+        <span>Ticket distribution</span>
+        <span>All time</span>
+      </div>
+    </section>
+  );
+}
+
+function ActivityTable({ tickets }) {
+  const [filter, setFilter] = useState("All Activity");
+  const [search, setSearch] = useState("");
+
+  const filteredTickets = tickets.filter((ticket) => {
+    const matchesFilter =
+      filter === "All Activity" ||
+      (filter === "Approvals" &&
+        ticket.status === "Awaiting Approval") ||
+      (filter === "Agent Activity" &&
+        ticket.status !== "Awaiting Approval");
+
+    const matchesSearch =
+      ticket.id.toLowerCase().includes(search.toLowerCase()) ||
+      ticket.activity.toLowerCase().includes(search.toLowerCase());
+
+    return matchesFilter && matchesSearch;
   });
 
   return (
+    <section className="panel activity-panel">
+      <div className="panel-heading">
+        <div>
+          <h3>
+            <Clock size={19} />
+            Recent Activity & Approvals
+          </h3>
+          <p>Monitor your latest ticket activity</p>
+        </div>
+
+        <button className="filter-button">
+          <Filter size={14} />
+          Filter
+        </button>
+      </div>
+
+      <div className="activity-toolbar">
+        <div className="filter-tabs">
+          {["All Activity", "Approvals", "Agent Activity"].map((item) => (
+            <button
+              key={item}
+              className={filter === item ? "selected" : ""}
+              onClick={() => setFilter(item)}
+            >
+              {item}
+              {item === "Approvals" && (
+                <span className="tab-count">8</span>
+              )}
+            </button>
+          ))}
+        </div>
+
+        <div className="search-box">
+          <Search size={15} />
+          <input
+            placeholder="Search tickets..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+      </div>
+
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>TIME (UTC)</th>
+              <th>TICKET ID</th>
+              <th>ACTIVITY / APPROVAL</th>
+              <th>PRIORITY</th>
+              <th>STATUS</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {filteredTickets.map((ticket) => (
+              <tr key={ticket.id}>
+                <td className="time-cell">{ticket.time}</td>
+                <td className="id-cell">{ticket.id}</td>
+                <td>{ticket.activity}</td>
+                <td>
+                  <span className={`priority ${ticket.priority.toLowerCase()}`}>
+                    {ticket.priority}
+                  </span>
+                </td>
+                <td>
+                  <span
+                    className={`status ${
+                      ticket.status === "Routed"
+                        ? "routed"
+                        : ticket.status === "Completed"
+                          ? "completed"
+                          : "pending"
+                    }`}
+                  >
+                    {ticket.status}
+                  </span>
+                </td>
+              </tr>
+            ))}
+
+            {filteredTickets.length === 0 && (
+              <tr>
+                <td colSpan="5" className="empty-cell">
+                  No tickets found.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="table-footer">
+        <span>Showing {filteredTickets.length} activities</span>
+
+        <button
+          onClick={() => {
+            setFilter("All Activity");
+            setSearch("");
+          }}
+        >
+          Clear filters
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function Dashboard() {
+  const [tickets] = useState(initialTickets);
+
+  return (
     <main className="dashboard-page">
+      <div className="welcome-section">
+        <div>
+          <span className="eyebrow">OVERVIEW</span>
+          <h1>Dashboard</h1>
+          <p>
+            Welcome back! Here's what's happening with your IT helpdesk.
+          </p>
+        </div>
+
+        <div className="live-status">
+          <span className="live-dot" />
+          Live Dashboard
+        </div>
+      </div>
+
       <div className="stats-grid">
         <StatCard
           icon={Ticket}
-          label="Total Tickets"
-          value={60}
+          title="Total Tickets"
+          value="60"
+          change="12%"
           color="purple"
         />
+
         <StatCard
           icon={CheckCircle2}
-          label="Processed"
-          value={42}
+          title="Processed"
+          value="42"
+          change="8%"
           color="green"
         />
+
         <StatCard
           icon={Users}
-          label="Pending Approval"
-          value={8}
+          title="Pending Approval"
+          value="8"
           color="blue"
         />
+
         <StatCard
           icon={Zap}
-          label="Auto-Routed"
-          value={34}
-          sub="(81%)"
+          title="Auto-Routed"
+          value="34"
+          change="81%"
           color="yellow"
         />
       </div>
 
       <div className="dashboard-grid">
-        <section className="panel status-panel">
-          <h3>
-            <Activity size={21} /> Ticket Status
-          </h3>
-          <div className="status-content">
-            <div className="donut">
-              <div className="donut-center">
-                <strong>60</strong>
-                <span>Tickets</span>
-              </div>
-            </div>
-            <div className="legend">
-              {[
-                ["Auto-Routed", "34 (57%)", "teal"],
-                ["Pending Approval", "8 (13%)", "yellow"],
-                ["In Progress", "12 (20%)", "purple"],
-                ["Completed", "6 (10%)", "blue"],
-              ].map(([name, value, color]) => (
-                <div className="legend-item" key={name}>
-                  <i className={color} />
-                  <span>{name}</span>
-                  <strong>{value}</strong>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="panel activity-panel">
-          <div className="panel-heading">
-            <h3>
-              <Clock size={21} /> Recent Activity & Approvals
-            </h3>
-            <div className="filter-tabs">
-              {["All Activity", "Approvals", "Agent Activity"].map((f) => (
-                <button
-                  key={f}
-                  className={filter === f ? "selected" : ""}
-                  onClick={() => setFilter(f)}
-                >
-                  {f}
-                  {f === "Approvals" ? " (8)" : ""}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Time (UTC)</th>
-                  <th>Ticket ID</th>
-                  <th>Activity / Approval</th>
-                  <th>Priority</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredTickets.map((ticket) => (
-                  <tr key={ticket.id}>
-                    <td>{ticket.time}</td>
-                    <td>{ticket.id}</td>
-                    <td>{ticket.activity}</td>
-                    <td>
-                      <span className="priority">{ticket.priority}</span>
-                    </td>
-                    <td>
-                      <span
-                        className={`status ${ticket.status === "Routed" ? "routed" : "pending"}`}
-                      >
-                        {ticket.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-                {filteredTickets.length === 0 && (
-                  <tr>
-                    <td colSpan="5">No activity found.</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </section>
+        <TicketChart />
+        <ActivityTable tickets={tickets} />
       </div>
 
-      <div className="dashboard-footer">
-        <div>
-          <ShieldCheck size={17} /> AI Agent Operational
+      <footer className="dashboard-footer">
+        <div className="agent-health">
+          <ShieldCheck size={19} />
+          <div>
+            <strong>AI Agent Operational</strong>
+            <span>System status indicator</span>
+          </div>
+          <span className="online-badge">Online</span>
         </div>
-        <span>Last updated: Just now</span>
-      </div>
-    </main>
-  );
-}
 
-function SubmitTicket({ onSubmit }) {
-  const [form, setForm] = useState({
-    subject: "",
-    service: "VPN – Remote Access",
-    category: "Network",
-    priority: "P3 – Standard (I can work with a workaround)",
-    details: "",
-  });
-
-  const [file, setFile] = useState(null);
-  const [message, setMessage] = useState("");
-
-  const update = (e) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
-  };
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-
-    if (!form.subject.trim()) {
-      setMessage("Please enter a ticket subject.");
-      return;
-    }
-
-    const ticket = {
-      ...form,
-      id: `TKT-${1000 + Math.floor(Math.random() * 9000)}`,
-      time: new Date().toLocaleString(),
-      activity: form.subject,
-      status: "Routed",
-    };
-
-    onSubmit(ticket);
-    setMessage("Your ticket has been successfully submitted!");
-    setForm({
-      subject: "",
-      service: "VPN – Remote Access",
-      category: "Network",
-      priority: "P3 – Standard (I can work with a workaround)",
-      details: "",
-    });
-    setFile(null);
-  };
-
-  return (
-    <main className="submit-page">
-      <div className="submit-brand">
-        <div className="brand-icon">▲</div>
-        <strong>
-          Lydian Ridge
-          <br />
-          Industries
-        </strong>
-      </div>
-
-      <section className="submit-heading">
-        <h1>Submit an IT Support Ticket</h1>
-        <p>
-          Tell us what you need help with, and our AI agent will triage your
-          request.
-        </p>
-      </section>
-
-      <div className="submit-layout">
-        <form className="ticket-form" onSubmit={handleSubmit}>
-          <label>
-            What do you need help with? <b>*</b>
-          </label>
-          <input
-            name="subject"
-            value={form.subject}
-            onChange={update}
-            placeholder="e.g. My VPN keeps disconnecting"
-            required
-          />
-
-          <div className="form-row">
-            <div>
-              <label>
-                Related Service <b>*</b>
-              </label>
-              <select name="service" value={form.service} onChange={update}>
-                <option>VPN – Remote Access</option>
-                <option>Email & Outlook</option>
-                <option>Hardware & Devices</option>
-                <option>Payroll System</option>
-                <option>Network & Connectivity</option>
-                <option>Software & Applications</option>
-              </select>
-            </div>
-
-            <div>
-              <label>Category (optional)</label>
-              <select name="category" value={form.category} onChange={update}>
-                <option>Network</option>
-                <option>Hardware</option>
-                <option>Software</option>
-                <option>Security</option>
-                <option>Access Management</option>
-                <option>Other</option>
-              </select>
-            </div>
-          </div>
-
-          <label>
-            Priority (optional) <CircleHelp size={13} />
-          </label>
-          <select name="priority" value={form.priority} onChange={update}>
-            <option>P1 – Critical (Business operations stopped)</option>
-            <option>P2 – High (Major impact)</option>
-            <option>P3 – Standard (I can work with a workaround)</option>
-            <option>P4 – Low (General request)</option>
-          </select>
-
-          <div className="details-label">
-            <label>Additional details</label>
-            <span>{form.details.length} / 500</span>
-          </div>
-
-          <textarea
-            name="details"
-            maxLength={500}
-            value={form.details}
-            onChange={update}
-            placeholder="Add more context (what you were doing, error messages, affected sites, etc.)"
-          />
-
-          <div className="form-bottom">
-            <label className="file-upload">
-              <Paperclip size={19} />
-              <span>
-                <strong>Attach a file (optional)</strong>
-                <small>Screenshots, error logs, etc. (max 10 MB)</small>
-                {file && <small>{file.name}</small>}
-              </span>
-              <input type="file" onChange={(e) => setFile(e.target.files[0])} />
-            </label>
-
-            <button className="submit-button" type="submit">
-              <Send size={16} /> Submit Ticket
-            </button>
-          </div>
-
-          {message && <div className="form-message">{message}</div>}
-        </form>
-
-        <div className="ai-assistant">
-          <div className="assistant-orbit">
-            <div className="assistant-face">
-              <div className="eyes">
-                <i />
-                <i />
-              </div>
-              <div className="mouth" />
-            </div>
-            <div className="assistant-body">
-              <div className="assistant-core" />
-            </div>
-            <div className="assistant-laptop">
-              <div />
-            </div>
-          </div>
-          <div className="assistant-caption">
-            <Bot size={17} /> Your AI Helpdesk Assistant
-          </div>
-        </div>
-      </div>
+        <span className="updated-time">
+          Last updated: Just now
+        </span>
+      </footer>
     </main>
   );
 }
 
 export default function App() {
   const [page, setPage] = useState("dashboard");
-  const [tickets, setTickets] = useState(initialTickets);
 
-  const addTicket = (ticket) => {
-    setTickets((prev) => [ticket, ...prev]);
-  };
+  return (
+    <div className="app">
+      <Header page={page} navigate={setPage} />
+
+      {page === "dashboard" ? (
+        <Dashboard />
+      ) : (
+        <main className="dashboard-page">
+          <h1>Submit Ticket</h1>
+          <p>Your ticket submission page will be added next.</p>
+          <button
+            className="back-button"
+            onClick={() => setPage("dashboard")}
+          >
+            Back to Dashboard
+          </button>
+        </main>
+      )}
+    </div>
+  );
+}
 
   return (
     <div className="app">
@@ -451,4 +424,4 @@ export default function App() {
       )}
     </div>
   );
-}
+
