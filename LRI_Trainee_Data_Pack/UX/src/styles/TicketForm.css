@@ -1,0 +1,121 @@
+.ticket-form {
+  width: 100%;
+  min-width: 0;
+
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(12px);
+
+  border: 1px solid var(--border);
+  border-radius: 22px;
+
+  padding: 36px;
+
+  box-shadow:
+    0 15px 35px rgba(33, 56, 141, 0.12);
+}
+
+/* Form Groups */
+
+.form-group {
+  margin-bottom: 20px;
+}
+
+.form-group label {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+/* Inputs */
+
+.form-group input,
+.form-group select,
+.form-group textarea {
+  width: 100%;
+  padding: 12px 4px;
+
+  border: 1px solid #C9CBE5;
+  border-radius: 10px;
+
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--text-primary);
+
+  transition: border-color 0.2s ease;
+}
+
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus {
+  border-color: var(--maya-blue);
+}
+
+.form-group textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+
+/* Two Column Layout */
+
+.form-row {
+  display: grid;
+ grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+/* File Upload */
+
+.file-upload {
+  padding: 18px;
+  border: 1px dashed var(--periwinkle);
+  border-radius: 12px;
+  background: #F8F7FF;
+}
+
+/* Submit Button */
+
+.submit-button {
+  padding: 15px 28px;
+  border: none;
+  border-radius: 14px;
+
+  color: white;
+  font-size: 16px;
+  font-weight: 700;
+
+ background: linear-gradient(
+    90deg,
+    #A855F7,
+    #6366F1,
+    #22B8F0
+  );
+
+  box-shadow:
+    0 20px 20px rgba(99, 102, 241, 0.25);
+  transition: transform 0.2s ease;
+}
+
+.submit-button:hover {
+  transform: translateY(-2px);
+}
+
+.submit-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Mobile */
+
+@media (max-width: 600px) {
+  .ticket-form {
+    padding: 20px;
+  }
+
+  .form-row {
+    grid-template-columns: 1fr;
+  }
+
+  .submit-button {
+    width: 100%;
+  }
+}

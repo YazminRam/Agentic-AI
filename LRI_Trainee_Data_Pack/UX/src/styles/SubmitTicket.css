@@ -1,0 +1,90 @@
+.submit-page {
+  min-height: 100vh;
+  padding: 40px 30px;
+
+  background:
+    radial-gradient(
+      ellipse at 85% 75%,
+      rgba(97, 194, 249, 0.5),
+      transparent 45%
+    ),
+    radial-gradient(
+      ellipse at 15% 85%,
+      rgba(194, 160, 245, 0.5),
+      transparent 45%
+    ),
+    linear-gradient(
+      135deg,
+      #F7F4FF,
+      #ECD9F9,
+      #E0F4FF
+    );
+}
+
+/* Page Header */
+
+.submit-header {
+  text-align: center;
+  margin-bottom: 30px;
+}
+
+.submit-header h1 {
+  font-size: 36px;
+  font-weight: 800;
+  margin: 0 0 10px;
+}
+
+.submit-header p {
+  font-size: 16px;
+  margin: 0;
+}
+
+/* Form and AI Illustration Layout */
+
+.submit-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(250px, 1fr);
+  gap: 40px;
+  align-items: center;
+
+  max-width: 1300px;
+  margin: auto;
+}
+
+/* AI Illustration */
+
+.ai-illustration {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.ai-illustration img {
+  width: 100%;
+  max-width: 380px;
+
+  filter:
+    drop-shadow(0 20px 30px rgba(99, 102, 241, 0.2));
+}
+
+/* Responsive */
+
+@media (max-width: 900px) {
+  .submit-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .ai-illustration {
+    display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .submit-page {
+    padding: 20px;
+  }
+
+  .submit-header h1 {
+    font-size: 28px;
+  }
+}

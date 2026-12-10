@@ -19,3 +19,66 @@ use:Cards, AI message backgrounds, subtle sections
 baby blue ice: #92C7F8
 use:Information panels, notification backgrounds
 */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+:root {
+  /* Brand colors */
+  --primary: #21388D;
+  --maya-blue: #61C2F9;
+  --mauve: #C2A0F5;
+  --periwinkle: #A5A3F5;
+  --lavender: #ECD9F9;
+  --baby-blue: #92C7F8;
+
+  /* Neutral colors */
+  --background: #F8F9FF;
+  --surface: #FFFFFF;
+  --text-primary: #0B145B;
+  --text-secondary: #475569;
+  --border: #D7D7F0;
+
+  /* Status colors */
+  --success: #16A34A;
+  --warning: #D97706;
+  --danger: #DC2626;
+
+  /* Design settings */
+  --radius: 18px;
+  --shadow: 0 8px 24px rgba(33, 56, 141, 0.10);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  font-family: 'Inter', sans-serif;
+  background: var(--background);
+  color: var(--text-primary);
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid var(--maya-blue);
+  outline-offset: 2px;
+}
