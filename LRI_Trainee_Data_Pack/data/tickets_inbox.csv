@@ -22,7 +22,7 @@ TKT-1015,2026-11-30T09:18:00Z,email,E10024,RE: VPN drops - cannot reach WMS,"Fol
 TKT-1016,2026-11-30T09:24:00Z,email,E10035,PayCore EMEA payroll file failing validation,"The EMEA payroll input file for the December run fails validation in PayCore with error PC-VAL-207 (cost center mapping). Run must be submitted by 10:00 UTC tomorrow or ~6,200 employees in DE/FR/NL are paid late. Need PayCore support urgently.",P1,Pune Shared Services,
 TKT-1017,2026-11-30T09:33:00Z,chat,E10055,access to shared drive,"hi can't access the shared drive thing for the audit, need it this week",P3,Columbus HQ,
 TKT-1018,2026-11-30T09:40:00Z,portal,E10032,Invoices posting slow in LedgerOne,Posting vendor invoices in LedgerOne is taking 2-3 minutes each instead of seconds. We have 900 invoices to post before close.,P2,Pune Shared Services,
-TKT-1019,2026-11-30T09:49:00Z,phone,E10022,VPN issue (follow up),"Sofia Becker called about her VPN dropping, same as her email earlier. Still happening. She is in back-to-back interviews.",P3,Frankfurt Office,
+TKT-1019,2026-11-30T09:49:00Z,phone,E10022,VPN issue (follow up),"Sofia B. called about her VPN dropping, same as her email earlier. Still happening. She is in back-to-back interviews.",P3,Frankfurt Office,
 TKT-1020,2026-11-30T09:58:00Z,email,E10001,Laptop very slow,My laptop has become very slow and the battery drains in about an hour. I need it working for the board pack review tomorrow. Margaret,P2,Columbus HQ,
 TKT-1021,2026-11-30T10:07:00Z,email,E10044,FW: Q4 Payroll Adjustment - Action Required,Is this legit? Looks dodgy. Several people on my team got it too.,P3,Birmingham Office,FW_Q4_Payroll_Adjustment.eml
 TKT-1022,2026-11-30T10:14:00Z,portal,E10050,Need local admin rights,Please give me local admin rights on my laptop LT-PUN-30417 so I can install Python packages and CUDA drivers for a forecasting model.,P3,Pune Shared Services,
@@ -51,7 +51,7 @@ TKT-1044,2026-11-30T13:09:00Z,portal,E10042,LineView shift report totals wrong,T
 TKT-1045,2026-11-30T13:18:00Z,portal,E10037,Laptop screen flickering,Screen on my laptop flickers when I move the lid. External monitor is fine.,P3,Singapore Office,
 TKT-1046,2026-11-30T13:24:00Z,email,E10050,Follow up: local admin rights,"Hi, following up on my portal request for admin rights. Can you speed this up please? Blocked on the model.",P2,Pune Shared Services,
 TKT-1047,2026-11-30T13:34:00Z,portal,E10047,Antivirus popup Trojan detected,A popup from the antivirus said 'Trojan:Win32/Agent detected' after I opened an invoice attachment from a customer. The laptop is now very slow.,P2,Sao Paulo Office,
-TKT-1048,2026-11-30T13:40:00Z,portal,E10038,Access to shared mailbox,Please give me access to the shared mailbox customerservice-uk@ as I am the new team lead. My manager Andrew Clarke approved.,P4,Birmingham Office,
+TKT-1048,2026-11-30T13:40:00Z,portal,E10038,Access to shared mailbox,Please give me access to the shared mailbox customerservice-uk@ as I am the new team lead. My manager Andrew C. approved.,P4,Birmingham Office,
 TKT-1049,2026-11-30T13:51:00Z,email,E10004,Cannot access board portal,I cannot sign in to the board portal ahead of Thursday. The MFA code is not arriving on my phone. Helen,P2,Columbus HQ,
 TKT-1050,2026-11-30T13:57:00Z,chat,E10059,Teams no sound,teams no sound in my calls,P3,Columbus HQ,
 TKT-1051,2026-11-30T14:07:00Z,monitoring,E19999,[WARN] AP offline SHA-P22-WH-07,ALERT source=wlc-apac host=AP-SHA-WH-07 state=DOWN site=SHA-P22 area=Warehouse clients_affected=34 since=2026-11-30T13:20Z,P3,Shanghai Plant 22,
