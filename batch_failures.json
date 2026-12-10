@@ -1,0 +1,6 @@
+[
+  {
+    "ticket_id": "TKT-1009",
+    "error": "A pending approval already exists with different action or reasons. Manual review is required."
+  }
+]

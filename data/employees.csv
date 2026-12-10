@@ -1,0 +1,72 @@
+employee_id,name,title,department,site,country,region,manager_id,vip_flag,board_flag,cost_center,preferred_language
+E10001,Margaret O.,Chief Executive Officer,Executive Office,Columbus HQ,US,NA,,true,true,CC-NA-EXE-111,en
+E10002,David L.,Chief Financial Officer,Finance,Columbus HQ,US,NA,E10001,true,false,CC-NA-FIN-112,en
+E10003,Priya N.,Executive Assistant to the CFO,Executive Office,Columbus HQ,US,NA,E10002,true,false,CC-NA-EXE-113,en
+E10004,Helen M.,Independent Board Director,Board of Directors,Columbus HQ,US,NA,,true,true,CC-NA-BRD-114,en
+E10005,Tomasz W.,Chief Information Officer,IT,Columbus HQ,US,NA,E10001,true,false,CC-NA-ITS-115,en
+E10006,Rachel M.,Finance Controller NA,Finance,Columbus HQ,US,NA,E10002,false,false,CC-NA-FIN-116,en
+E10007,Klaus R.,Finance Director EMEA,Finance,Frankfurt Office,DE,EMEA,E10001,false,false,CC-EMEA-FIN-117,de
+E10008,Isabelle F.,Plant Manager,Operations,Lyon Plant 7,FR,EMEA,E10001,false,false,CC-EMEA-OPS-118,fr
+E10009,Ricardo S.,Plant Manager,Operations,Monterrey Plant 14,MX,LATAM,E10001,false,false,CC-LATAM-OPS-119,es
+E10010,Steve K.,Plant Manager,Operations,Detroit Plant 3,US,NA,E10001,false,false,CC-NA-OPS-120,en
+E10011,Deepa K.,Head of Shared Services,Shared Services,Pune Shared Services,IN,APAC,E10001,false,false,CC-APAC-GSS-121,en
+E10012,Li N.,Plant Manager,Operations,Shanghai Plant 22,CN,APAC,E10001,false,false,CC-APAC-OPS-122,zh
+E10013,Andrew C.,VP Sales EMEA,Sales,Birmingham Office,GB,EMEA,E10001,false,false,CC-EMEA-SAL-123,en
+E10014,Jennifer H.,Chief Human Resources Officer,HR,Columbus HQ,US,NA,E10001,true,false,CC-NA-HRS-124,en
+E10015,Marcus W.,VP Field Services NA,Field Services,Toronto Depot,CA,NA,E10001,false,false,CC-NA-FLD-125,en
+E10016,Ana R.,LATAM Commercial Director,Sales,Sao Paulo Office,BR,LATAM,E10001,false,false,CC-LATAM-SAL-126,pt
+E10017,Daniel N.,APAC Regional Director,Operations,Singapore Office,SG,APAC,E10001,false,false,CC-APAC-OPS-127,en
+E10018,Willem B.,Logistics Director EMEA,Logistics,Amsterdam Hub,NL,EMEA,E10001,false,false,CC-EMEA-LOG-128,nl
+E10019,Nicole P.,IT Service Desk Manager,IT,Columbus HQ,US,NA,E10005,false,false,CC-NA-ITS-129,en
+E10020,Samuel O.,Chief Information Security Officer,IT,Columbus HQ,US,NA,E10001,true,false,CC-NA-ITS-130,en
+E10021,Lukas B.,Procurement Specialist,Procurement,Frankfurt Office,DE,EMEA,E10007,false,false,CC-EMEA-PRC-131,de
+E10022,Sofia B.,HR Business Partner,HR,Frankfurt Office,DE,EMEA,E10029,false,false,CC-EMEA-HRS-132,de
+E10023,Anna K.,Finance Analyst,Finance,Frankfurt Office,DE,EMEA,E10007,false,false,CC-EMEA-FIN-133,de
+E10024,Jan D.,Logistics Planner,Logistics,Amsterdam Hub,NL,EMEA,E10018,false,false,CC-EMEA-LOG-134,nl
+E10025,Camille L.,Quality Engineer,Quality,Lyon Plant 7,FR,EMEA,E10008,false,false,CC-EMEA-QAL-135,fr
+E10026,Laura S.,Tax Manager,Finance,Frankfurt Office,DE,EMEA,E10007,false,false,CC-EMEA-FIN-136,de
+E10027,Sven L.,Events Coordinator,Marketing,Amsterdam Hub,NL,EMEA,E10018,false,false,CC-EMEA-MKT-100,nl
+E10028,Hiroshi T.,Mechanical Engineer,Engineering,Singapore Office,SG,APAC,E10017,false,false,CC-APAC-ENG-101,en
+E10029,Hannah F.,HR Director EMEA,HR,Frankfurt Office,DE,EMEA,E10001,false,false,CC-EMEA-HRS-102,de
+E10030,Robert K.,VP Sales NA,Sales,Columbus HQ,US,NA,E10001,false,false,CC-NA-SAL-103,en
+E10031,Mark S.,Senior Accountant,Finance,Columbus HQ,US,NA,E10002,false,false,CC-NA-FIN-104,en
+E10032,Ananya R.,Accounts Payable Specialist,Shared Services,Pune Shared Services,IN,APAC,E10011,false,false,CC-APAC-GSS-105,en
+E10033,Bruno C.,Finance Analyst,Finance,Sao Paulo Office,BR,LATAM,E10016,false,false,CC-LATAM-FIN-106,pt
+E10034,Karen W.,Plant Controller,Finance,Detroit Plant 3,US,NA,E10010,false,false,CC-NA-FIN-107,en
+E10035,Meera I.,Payroll Lead EMEA,Shared Services,Pune Shared Services,IN,APAC,E10011,false,false,CC-APAC-GSS-108,en
+E10036,Arjun N.,Software Developer,IT,Pune Shared Services,IN,APAC,E10011,false,false,CC-APAC-ITS-109,en
+E10037,Grace L.,UX Designer,Digital,Singapore Office,SG,APAC,E10017,false,false,CC-APAC-DIG-110,en
+E10038,Emma T.,Customer Service Team Lead,Customer Service,Birmingham Office,GB,EMEA,E10013,false,false,CC-EMEA-CSV-111,en
+E10039,Lucas S.,Field Technician,Field Services,Sao Paulo Office,BR,LATAM,E10016,false,false,CC-LATAM-FLD-112,pt
+E10040,Rosa J.,Warehouse Lead,Logistics,Monterrey Plant 14,MX,LATAM,E10009,false,false,CC-LATAM-LOG-113,es
+E10041,Javier M.,"Shift Supervisor, Line 4",Operations,Monterrey Plant 14,MX,LATAM,E10009,false,false,CC-LATAM-OPS-114,es
+E10042,Derek J.,Production Planner,Operations,Detroit Plant 3,US,NA,E10010,false,false,CC-NA-OPS-115,en
+E10043,Emily C.,Marketing Manager,Marketing,Columbus HQ,US,NA,E10001,false,false,CC-NA-MKT-116,en
+E10044,Oliver G.,Sales Director,Sales,Birmingham Office,GB,EMEA,E10013,false,false,CC-EMEA-SAL-117,en
+E10045,Wei Z.,Buyer,Procurement,Shanghai Plant 22,CN,APAC,E10012,false,false,CC-APAC-PRC-118,zh
+E10046,Ryan P.,Field Service Manager,Field Services,Toronto Depot,CA,NA,E10015,false,false,CC-NA-FLD-119,en
+E10047,Ines D.,Customer Service Representative,Customer Service,Sao Paulo Office,BR,LATAM,E10016,false,false,CC-LATAM-CSV-120,pt
+E10048,Carlos R.,Machine Operator,Operations,Monterrey Plant 14,MX,LATAM,E10009,false,false,CC-LATAM-OPS-121,es
+E10049,Linda P.,Operations Manager,Operations,Detroit Plant 3,US,NA,E10010,false,false,CC-NA-OPS-122,en
+E10050,Nikhil S.,Data Scientist,Digital,Pune Shared Services,IN,APAC,E10011,false,false,CC-APAC-DIG-123,en
+E10051,Greg T.,Infrastructure Systems Engineer,IT,Columbus HQ,US,NA,E10005,false,false,CC-NA-ITS-124,en
+E10052,Paul N.,IT Project Manager,IT,Toronto Depot,CA,NA,E10015,false,false,CC-NA-ITS-125,en
+E10053,Diego H.,Field Technician,Field Services,Monterrey Plant 14,MX,LATAM,E10009,false,false,CC-LATAM-FLD-126,es
+E10054,Julien M.,Plant Administrator,Operations,Lyon Plant 7,FR,EMEA,E10008,false,false,CC-EMEA-OPS-127,fr
+E10055,Sarah O.,Internal Auditor,Internal Audit,Columbus HQ,US,NA,E10001,false,false,CC-NA-AUD-128,en
+E10056,Rohan M.,General Ledger Accountant,Shared Services,Pune Shared Services,IN,APAC,E10011,false,false,CC-APAC-GSS-129,en
+E10057,Hans V.,Engineering Manager,Engineering,Frankfurt Office,DE,EMEA,E10007,false,false,CC-EMEA-ENG-130,de
+E10058,Lucy A.,Receptionist,Facilities,Birmingham Office,GB,EMEA,E10013,false,false,CC-EMEA-FAC-131,en
+E10059,Brian F.,Sales Representative,Sales,Columbus HQ,US,NA,E10030,false,false,CC-NA-SAL-132,en
+E10060,Ming L.,Logistics Coordinator,Logistics,Singapore Office,SG,APAC,E10017,false,false,CC-APAC-LOG-133,en
+E10061,Kevin M.,Inside Sales Representative,Sales,Toronto Depot,CA,NA,E10015,false,false,CC-NA-SAL-134,en
+E10062,Ashley C.,Talent Acquisition Partner,HR,Columbus HQ,US,NA,E10014,false,false,CC-NA-HRS-135,en
+E10063,Fatima A.,Process Engineer,Engineering,Amsterdam Hub,NL,EMEA,E10018,false,false,CC-EMEA-ENG-136,nl
+E10064,Maria G.,Quality Inspector,Quality,Monterrey Plant 14,MX,LATAM,E10009,false,false,CC-LATAM-QAL-100,es
+E10065,James W.,Account Manager,Sales,Columbus HQ,US,NA,E10030,false,false,CC-NA-SAL-101,en
+E10066,Pieter J.,Facilities Coordinator,Facilities,Amsterdam Hub,NL,EMEA,E10018,false,false,CC-EMEA-FAC-102,nl
+E10067,Aisha K.,Supply Chain Analyst,Supply Chain,Birmingham Office,GB,EMEA,E10013,false,false,CC-EMEA-SCM-103,en
+E10068,Michael B.,Sales Engineer,Sales,Detroit Plant 3,US,NA,E10010,false,false,CC-NA-SAL-104,en
+E10069,Chloe D.,Lab Technician,Quality,Lyon Plant 7,FR,EMEA,E10008,false,false,CC-EMEA-QAL-105,fr
+E10070,Tony R.,Shipping Supervisor,Logistics,Detroit Plant 3,US,NA,E10010,false,false,CC-NA-LOG-106,en
+E19999,LRI Monitoring (system account),Automated monitoring integration,IT,Columbus HQ,US,NA,E10005,false,false,CC-NA-ITS-119,en
