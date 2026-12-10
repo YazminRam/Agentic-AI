@@ -20,6 +20,16 @@ import {
 } from "lucide-react";
 import "./App.css";
 
+import SubmitTicket from "./pages/SubmitTicket.jsx";
+
+function App() {
+  return (
+    <SubmitTicket />
+  );
+}
+
+export default App;
+
 const initialTickets = [
   {
     time: "Nov 30, 15:24",
