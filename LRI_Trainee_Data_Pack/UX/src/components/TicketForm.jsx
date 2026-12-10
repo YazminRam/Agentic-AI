@@ -1,4 +1,5 @@
 import { useState } from "react";
+import "../styles/TicketForm.css";
 
 function TicketForm() {
   const [formData, setFormData] = useState({
@@ -29,7 +30,7 @@ function TicketForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="row g-3">
+    <form onSubmit={handleSubmit} className="ticket-form row g-3">
 
       <div className="col-12">
         <label htmlFor="email" className="form-label">
