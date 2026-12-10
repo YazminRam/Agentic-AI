@@ -12,11 +12,13 @@ venv/
 .env.*
 !.env.example
 
-# Local application state
-*.db
-*.db-journal
+# Generated application state
 agent_audit.jsonl
 approval_queue*.jsonl
 approval_queue*.bak
 batch_failures.json
 triage_output.json
+output/
+
+# Local database
+*.db

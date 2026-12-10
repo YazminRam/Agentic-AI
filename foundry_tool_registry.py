@@ -1,205 +1,90 @@
 # ==========================================
 # LRI FOUNDRY TOOL REGISTRY
+# Contract-driven tool definitions
 # ==========================================
+
+import json
+from pathlib import Path
 
 from azure.ai.projects.models import FunctionTool
 
 
-def create_tool(name, description, properties, required):
+BASE_DIR = Path(__file__).resolve().parent
 
-    return FunctionTool(
-        name=name,
-        description=description,
-        parameters={
-            "type": "object",
-            "properties": properties,
-            "required": required,
-            "additionalProperties": False
-        },
-        strict=False
-    )
-
-
-# ==========================================
-# 1. EMPLOYEE LOOKUP
-# ==========================================
-
-employee_tool = create_tool(
-    name="get_employee_context",
-    description="Retrieve employee information by employee ID.",
-    properties={
-        "requester_id": {
-            "type": "string"
-        }
-    },
-    required=["requester_id"]
+CONTRACT_FILE = (
+    BASE_DIR
+    / "reference"
+    / "Tool_Contracts.json"
 )
 
 
 # ==========================================
-# 2. HUMAN APPROVAL
+# TOOLS EXPOSED TO FOUNDRY
 # ==========================================
 
-approval_tool = create_tool(
-    name="submit_for_approval",
-    description=(
-        "Create a pending human approval request. "
-        "Never execute the proposed action."
-    ),
-    properties={
-        "ticket_id": {
-            "type": "string"
-        },
-        "proposed_action": {
-            "type": "object"
-        },
-        "reason": {
-            "type": "array",
-            "items": {
-                "type": "string"
-            }
-        }
-    },
-    required=[
-        "ticket_id",
-        "proposed_action",
-        "reason"
-    ]
-)
-
-
-# ==========================================
-# 3. AUDIT LOGGING
-# ==========================================
-
-audit_tool = create_tool(
-    name="log_agent_action",
-    description="Record an auditable helpdesk workflow event.",
-    properties={
-        "run_id": {
-            "type": "string"
-        },
-        "ticket_id": {
-            "type": "string"
-        },
-        "step": {
-            "type": "string",
-            "enum": [
-                "intake",
-                "context",
-                "triage",
-                "policy",
-                "action",
-                "review"
-            ]
-        },
-        "result": {
-            "type": "object"
-        },
-        "confidence": {
-            "type": ["number", "null"]
-        }
-    },
-    required=[
-        "run_id",
-        "ticket_id",
-        "step",
-        "result"
-    ]
-)
-
-
-# ==========================================
-# 4. KNOWLEDGE BASE SEARCH
-# ==========================================
-
-knowledge_tool = create_tool(
-    name="search_knowledge_base",
-    description=(
-        "Search LRI knowledge articles. "
-        "Restricted or outdated troubleshooting "
-        "steps must not be exposed."
-    ),
-    properties={
-        "service_id": {
-            "type": "string"
-        },
-        "query": {
-            "type": "string"
-        },
-        "limit": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 5
-        }
-    },
-    required=["service_id", "query"]
-)
-
-
-# ==========================================
-# 5. SIMILAR TICKET SEARCH
-# ==========================================
-
-similar_ticket_tool = create_tool(
-    name="find_similar_tickets",
-    description="Find similar historical helpdesk tickets.",
-    properties={
-        "ticket": {
-            "type": "object"
-        },
-        "service_id": {
-            "type": "string"
-        },
-        "limit": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 5
-        }
-    },
-    required=["ticket", "service_id"]
-)
-
-
-# ==========================================
-# 6. INCIDENT CORRELATION
-# ==========================================
-
-incident_tool = create_tool(
-    name="find_related_incidents",
-    description=(
-        "Find candidate incidents using ticket, "
-        "employee, service, location, and symptoms. "
-        "Results are not confirmed incident links."
-    ),
-    properties={
-        "ticket": {
-            "type": "object"
-        },
-        "employee": {
-            "type": "object"
-        },
-        "service_id": {
-            "type": "string"
-        }
-    },
-    required=[
-        "ticket",
-        "employee",
-        "service_id"
-    ]
-)
-
-
-# ==========================================
-# REGISTERED TOOL COLLECTION
-# ==========================================
-
-FOUNDRY_TOOLS = [
-    employee_tool,
-    approval_tool,
-    audit_tool,
-    knowledge_tool,
-    similar_ticket_tool,
-    incident_tool
+REGISTERED_TOOL_NAMES = [
+    "get_employee_context",
+    "search_knowledge_base",
+    "find_similar_tickets",
+    "get_active_incidents",
+    "submit_for_approval",
+    "log_agent_action"
 ]
+
+
+# ==========================================
+# LOAD OFFICIAL CONTRACTS
+# ==========================================
+
+def load_tool_contracts():
+
+    with CONTRACT_FILE.open(
+        "r",
+        encoding="utf-8"
+    ) as file:
+
+        contracts = json.load(file)
+
+    return {
+        tool["name"]: tool
+        for tool in contracts["tools"]
+    }
+
+
+# ==========================================
+# BUILD FOUNDRY TOOL DEFINITIONS
+# ==========================================
+
+def create_foundry_tools():
+
+    contracts = load_tool_contracts()
+
+    tools = []
+
+    for name in REGISTERED_TOOL_NAMES:
+
+        if name not in contracts:
+            raise ValueError(
+                f"Missing tool contract: {name}"
+            )
+
+        contract = contracts[name]
+
+        parameters = dict(contract["input"])
+
+        # Prevent unexpected model arguments
+        parameters["additionalProperties"] = False
+
+        tool = FunctionTool(
+            name=name,
+            description=contract["description"],
+            parameters=parameters,
+            strict=False
+        )
+
+        tools.append(tool)
+
+    return tools
+
+
+FOUNDRY_TOOLS = create_foundry_tools()
