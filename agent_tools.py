@@ -7,6 +7,25 @@ from pathlib import Path
 
 DB_PATH = "lri_helpdesk.db"
 
+def parse_bool(value):
+    if isinstance(value, bool):
+        return value
+
+    if isinstance(value, int) and value in (0, 1):
+        return bool(value)
+
+    if isinstance(value, str):
+        normalized = value.strip().lower()
+
+        if normalized in ("true", "1"):
+            return True
+
+        if normalized in ("false", "0"):
+            return False
+
+    raise ValueError(
+        f"Invalid Boolean value: {value!r}"
+    )
 
 def get_employee_context(requester_id):
 
@@ -39,8 +58,8 @@ def get_employee_context(requester_id):
 
         result = dict(employee)
 
-        result["vip_flag"] = bool(result["vip_flag"])
-        result["board_flag"] = bool(result["board_flag"])
+        result["vip_flag"] = parse_bool(result["vip_flag"])
+        result["board_flag"] = parse_bool(result["board_flag"])
 
         return result
 
@@ -223,6 +242,7 @@ def submit_for_approval(
                         "already_exists": True
                     }
 
+
     # ======================================
     # CREATE NEW APPROVAL
     # ======================================
@@ -264,6 +284,30 @@ def submit_for_approval(
         "already_exists": False
     }
 
+# ==========================================
+# RESET TEST APPROVAL QUEUE
+# ==========================================
+
+def reset_test_approval_queue():
+
+    if not APPROVAL_FILE.exists():
+        return
+
+    timestamp = datetime.now(
+        timezone.utc
+    ).strftime("%Y%m%d_%H%M%S_%f")
+
+    archive_file = (
+        APPROVAL_FILE.parent
+        / f"approval_queue_archive_{timestamp}.jsonl"
+    )
+
+    APPROVAL_FILE.rename(archive_file)
+
+    print(
+        "Previous approval queue archived:",
+        archive_file.name
+    )
 
 if __name__ == "__main__":
 

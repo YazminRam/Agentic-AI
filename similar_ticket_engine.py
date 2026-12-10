@@ -93,9 +93,14 @@ def find_similar_tickets(
             if union_words else 0
         )
 
+        historical_id = historical_ticket.get("history_id")
+
+        if not historical_id:
+            continue
+
         matches.append({
             "ticket_id": historical_ticket.get(
-                "ticket_id"
+                "history_id"
             ),
             "service_id": service_id,
             "similarity_score": round(

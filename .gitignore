@@ -1,0 +1,22 @@
+# Python cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Virtual environments
+.venv/
+venv/
+
+# Credentials
+.env
+.env.*
+!.env.example
+
+# Local application state
+*.db
+*.db-journal
+agent_audit.jsonl
+approval_queue*.jsonl
+approval_queue*.bak
+batch_failures.json
+triage_output.json

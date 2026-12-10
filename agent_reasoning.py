@@ -25,6 +25,48 @@ BASE_DIR = Path(__file__).resolve().parent
 
 SERVICES_FILE = BASE_DIR / "data" / "services.csv"
 
+# ==========================================
+# APPROVED CLASSIFICATION VALUES
+# ==========================================
+
+VALID_CATEGORIES = {
+    "Access",
+    "Hardware",
+    "Network",
+    "Application",
+    "Security",
+    "Service Request"
+}
+
+VALID_SUBCATEGORIES = {
+    "account_locked",
+    "collaboration",
+    "connectivity",
+    "crm",
+    "data_exposure",
+    "email",
+    "erp",
+    "field_app",
+    "how_to",
+    "hr_portal",
+    "laptop",
+    "lost_device",
+    "malware",
+    "mes",
+    "mfa_issue",
+    "mobile",
+    "new_hire_setup",
+    "password_reset",
+    "payroll",
+    "peripheral",
+    "permission_request",
+    "phishing",
+    "printer",
+    "privileged_access",
+    "software_install",
+    "vpn",
+    "wifi"
+}
 
 # ==========================================
 # CLASSIFICATION STRUCTURE
@@ -89,6 +131,17 @@ def validate_classification(result):
                 f"{field} must be a nonempty string"
             )
 
+    # Validate approved categories
+    if result["category"] not in VALID_CATEGORIES:
+        raise ValueError(
+            f"Invalid category: {result['category']}"
+        )
+
+    # Validate approved subcategories
+    if result["subcategory"] not in VALID_SUBCATEGORIES:
+        raise ValueError(
+            f"Invalid subcategory: {result['subcategory']}"
+        )
 
     service_id = result["service_id"]
 
@@ -155,60 +208,92 @@ def classify_ticket(ticket):
         for service in services
     )
 
+    category_options = "\n".join(
+        sorted(VALID_CATEGORIES)
+        )
+
+    subcategory_options = "\n".join(
+        sorted(VALID_SUBCATEGORIES)
+        )
+
     prompt = f"""
-You are an IT Helpdesk Triage Agent for
-Lydian Ridge Industries (LRI).
+    You are an IT Helpdesk Triage Agent for
+    Lydian Ridge Industries (LRI).
 
-Analyze the following helpdesk ticket.
+    Analyze the following helpdesk ticket.
 
-TICKET SUBJECT:
-{ticket['subject']}
+    TICKET SUBJECT:
+    {ticket['subject']}
 
-TICKET DESCRIPTION:
-{ticket['description']}
+    TICKET DESCRIPTION:
+    {ticket['description']}
 
-AVAILABLE SERVICES:
-{service_catalog}
+    AVAILABLE SERVICES:
+    {service_catalog}
 
-TASK:
+    APPROVED CATEGORIES:
+    {category_options}
 
-1. Identify the ticket category.
-2. Identify the subcategory.
-3. Identify the primary affected service.
-4. Provide a classification confidence score.
+    APPROVED SUBCATEGORIES:
+    {subcategory_options}
 
-RULES:
+    CLASSIFICATION RULES:
 
-- Only select service IDs from the catalog.
-- Base decisions on ticket information.
-- Never invent services.
-- Distinguish the affected service from applications mentioned as consequences.
-- Lower confidence when information is unclear.
-- Confidence must be between 0 and 1.
-- Return only valid JSON.
-- Do not include Markdown formatting.
+    - Select exactly one approved category.
+    - Select exactly one approved subcategory.
+    - Use the exact spelling and capitalization.
+    - Do not invent category or subcategory values.
+    - Do not create descriptive alternatives.
+    - If the service cannot be identified reliably, return service_id as null.
+    - Lower confidence when the ticket is ambiguous.
 
-SERVICE SELECTION RULES:
+    TASK:
 
-- Examine all available services carefully.
-- Select a service only when supported by the ticket description.
-- Distinguish the primary affected service from secondary applications.
-- Do not invent service IDs.
-- If the ticket is ambiguous, lower confidence.
-- If no service can be determined reliably, return service_id as null.
+    1. Identify the ticket category.
+    2. Identify the subcategory.
+    3. Identify the primary affected service.
+    4. Provide a classification confidence score.
 
-REQUIRED OUTPUT:
+    CATEGORY VALIDATION RULES:
 
-{{
-    "category": "Network",
-    "subcategory": "vpn",
-    "service_id": "SVC-VPN",
-    "confidence": 0.91
-}}
+    - You must select category from the approved category list provided below.
+    - Do not invent category names.
+    - Do not create synonyms.
+    - Return the exact spelling and capitalization.
+    - If the ticket is ambiguous, use the approved fallback category.
 
-The example demonstrates the JSON structure.
-Determine actual values independently.
-"""
+    RULES:
+
+    - Only select service IDs from the catalog.
+    - Base decisions on ticket information.
+    - Never invent services.
+    - Distinguish the affected service from applications mentioned as consequences.
+    - Lower confidence when information is unclear.
+    - Confidence must be between 0 and 1.
+    - Return only valid JSON.
+    - Do not include Markdown formatting.
+
+    SERVICE SELECTION RULES:
+
+    - Examine all available services carefully.
+    - Select a service only when supported by the ticket description.
+    - Distinguish the primary affected service from secondary applications.
+    - Do not invent service IDs.
+    - If the ticket is ambiguous, lower confidence.
+    - If no service can be determined reliably, return service_id as null.
+
+    REQUIRED OUTPUT:
+
+    {{
+        "category": "Network",
+        "subcategory": "vpn",
+        "service_id": "SVC-VPN",
+        "confidence": 0.91
+    }}
+
+    The example demonstrates the JSON structure.
+    Determine actual values independently.
+    """
 
     # ======================================
     # CONNECT TO FOUNDRY
@@ -232,15 +317,6 @@ Determine actual values independently.
 
     classification_data = json.loads(
         response.output_text
-    )
-
-    print("\nDEBUG: RAW AI CLASSIFICATION")
-
-    print(
-        json.dumps(
-            classification_data,
-            indent=2
-        )
     )
 
     # ======================================

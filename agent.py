@@ -19,7 +19,8 @@ import uuid
 from agent_reasoning import classify_ticket
 from agent_tools import (get_employee_context,
                         log_agent_action,
-                        submit_for_approval)
+                        submit_for_approval,
+                        reset_test_approval_queue)
 from impact_urgency import assess_impact_urgency
 from priority_engine import calculate_ticket_priority
 from incident_engine import find_related_incidents
@@ -522,8 +523,7 @@ def triage_ticket(ticket_id):
             "matches": incident_matches,
             "status": "completed"
         },
-        confidence=None
-)
+        confidence=None)
 
     # ==========================================
     # KNOWLEDGE BASE SEARCH
@@ -623,9 +623,11 @@ def triage_ticket(ticket_id):
     for historical_ticket in similar_tickets:
 
         print(
-            historical_ticket["ticket_id"],
-            historical_ticket["similarity_score"]
-        )
+            "Historical ticket:",
+            historical_ticket.get("ticket_id"),
+            "Similarity:",
+            historical_ticket.get("similarity_score")
+            )
 
     log_agent_action(
         run_id=run_id,
@@ -790,10 +792,6 @@ def triage_ticket(ticket_id):
             "resolver_group_id": resolver_group
         }
 
-        # Submit for human approval
-
-        print("\nDEBUG: CURRENT APPROVAL REQUEST")
-
         print(json.dumps({
             "ticket_id": ticket_id,
             "proposed_action": proposed_action,
@@ -819,7 +817,7 @@ def triage_ticket(ticket_id):
                 "already_exists": approval_result["already_exists"],
                 "review_reasons": review_result["review_reasons"]
             },
-            confidence=confidence           
+            confidence=confidence
             )
 
         print("\nHuman approval requested!")
@@ -882,12 +880,16 @@ def triage_ticket(ticket_id):
 
     # Historical tickets
     for historical_ticket in similar_tickets:
+        historical_id = historical_ticket.get("ticket_id")
+
+        if not isinstance(historical_id, str) or not historical_id.strip():
+            continue
 
         additional_evidence.append({
             "source": "ticket",
-            "ref_id": historical_ticket["ticket_id"],
+            "ref_id": historical_id,
             "note": "Similar historical ticket"
-        })
+            })
 
     result = {
         "ticket_id": ticket["ticket_id"],
@@ -967,10 +969,45 @@ def main():
     print("\nLRI HELPDESK BATCH TRIAGE")
     print("=========================")
 
-    ticket_ids = [
-        f"TKT-{number}"
-        for number in range(1001, 1011)
-    ]
+    # Archive previous synthetic test approvals
+
+    reset_test_approval_queue()
+
+    # ==========================================
+    # LOAD ALL INCOMING TICKETS
+    # ==========================================
+
+    import csv
+
+    ticket_file = BASE_DIR / "data" / "tickets_inbox.csv"
+    with ticket_file.open(
+        "r",
+        encoding="utf-8-sig",
+        newline=""
+        ) as file:
+
+        reader = csv.DictReader(file)
+
+        ticket_ids = [
+            row["ticket_id"]
+            for row in reader
+            if row.get("ticket_id")
+        ]
+
+    print(
+        f"\nTickets loaded for processing: "
+        f"{len(ticket_ids)}"
+    )
+
+    if len(ticket_ids) != len(set(ticket_ids)):
+        raise ValueError(
+            "Duplicate ticket IDs found in the inbox."
+        )
+
+    if len(ticket_ids) != 60:
+        raise ValueError(
+            f"Expected 60 tickets, found {len(ticket_ids)}."
+        )
 
     results = []
     failures = []
