@@ -11,6 +11,12 @@ from agent_tools import (
     submit_for_approval
 )
 
+from foundry_tool_adapters import (
+    search_knowledge_base_adapter,
+    get_active_incidents_adapter,
+    find_similar_tickets_adapter
+)
+
 from knowledge_engine import search_knowledge_base
 from similar_ticket_engine import find_similar_tickets
 from incident_engine import find_related_incidents
@@ -22,9 +28,18 @@ from incident_engine import find_related_incidents
 
 TOOL_FUNCTIONS = {
     "get_employee_context": get_employee_context,
-    "search_knowledge_base": search_knowledge_base,
-    "find_similar_tickets": find_similar_tickets,
-    "find_related_incidents": find_related_incidents
+
+    "search_knowledge_base": (
+        search_knowledge_base_adapter
+    ),
+
+    "find_similar_tickets": (
+        find_similar_tickets_adapter
+    ),
+
+    "get_active_incidents": (
+        get_active_incidents_adapter
+    )
 }
 
 
