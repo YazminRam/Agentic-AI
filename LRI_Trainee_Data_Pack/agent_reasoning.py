@@ -326,3 +326,113 @@ def classify_ticket(ticket):
     return validate_classification(
         classification_data
     )
+
+# Incident correlation adapted from Ian's implementation.
+def correlate_incidents(ticket, incidents):
+    """
+    Compare ticket symptoms with active incident candidates.
+
+    Returns an incident ID only when the evidence supports
+    a strong match. Otherwise, flags uncertainty.
+    """
+
+    if not incidents:
+        return {
+            "related_incident_id": None,
+            "confidence": 1.0,
+            "reason": "No matching active incident candidates.",
+            "needs_review": False
+        }
+
+    incident_context = [
+        {
+        "incident_id": incident["incident_id"],
+        "title": incident.get("title", ""),
+        "status": incident.get("status", "unknown"),
+        "priority": incident.get("priority", "unknown"),
+        "match_status": incident.get("match_status"),
+        "evidence": incident.get("evidence", []),
+        "conflicts": incident.get("conflicts", [])
+        }
+    for incident in incidents
+    ]
+
+    prompt = f"""
+You are an IT incident correlation analyst for LRI.
+
+Determine whether the ticket symptoms match an
+existing incident candidate.
+
+Ticket:
+{json.dumps({
+    "subject": ticket["subject"],
+    "description": ticket["description"]
+}, indent=2)}
+
+Incident Candidates:
+{json.dumps(incident_context, indent=2)}
+
+Rules:
+- Compare the actual symptoms.
+- Service and location matches alone are insufficient.
+- Do not invent incident relationships.
+- Select only an incident ID from the candidates.
+- If evidence is insufficient, return null.
+- A candidate's priority does not determine ticket priority.
+- Return only valid JSON.
+
+Required JSON structure:
+{{
+    "related_incident_id": null,
+    "confidence": 0.0,
+    "reason": "Explain the evidence supporting the decision.",
+    "needs_review": true
+}}
+"""
+
+    if not MODEL_DEPLOYMENT:
+        raise ValueError("FOUNDRY_MODEL_DEPLOYMENT is not configured")
+    with (AzureCliCredential() as credential,
+          create_project_client(credential) as project):
+        with get_model_client(project) as client:
+            response = client.responses.create(
+                model=MODEL_DEPLOYMENT,
+                input=prompt
+            )
+
+    result = json.loads(response.output_text)
+
+    if not isinstance(result, dict):
+        raise ValueError("Invalid incident correlation response")
+
+    valid_ids = {
+        incident["incident_id"]
+        for incident in incidents
+    }
+
+    incident_id = result.get("related_incident_id")
+
+    if incident_id is not None and incident_id not in valid_ids:
+        raise ValueError("AI returned an unknown incident ID")
+
+    confidence = result.get("confidence")
+
+    if (
+        isinstance(confidence, bool)
+        or not isinstance(confidence, (int, float))
+        or not 0 <= confidence <= 1
+    ):
+        raise ValueError("Invalid incident correlation confidence")
+
+    if not isinstance(result.get("reason"), str):
+        raise ValueError("Missing incident correlation reason")
+
+    if type(result.get("needs_review")) is not bool:
+        raise ValueError("Invalid needs_review value")
+
+    # Do not automatically accept uncertain correlations.
+    if incident_id is not None and confidence < 0.90:
+        result["related_incident_id"] = None
+        result["needs_review"] = True
+
+    return result

@@ -16,7 +16,7 @@ import json
 from pathlib import Path
 import uuid
 
-from agent_reasoning import classify_ticket
+from agent_reasoning import classify_ticket, correlate_incidents
 from agent_tools import (get_employee_context,
                         log_agent_action,
                         submit_for_approval,
@@ -657,8 +657,12 @@ def triage_ticket(ticket_id):
 
     print("\nAssessing ticket impact and urgency...")
 
-    assessment = assess_impact_urgency(ticket,
-    incident_matches=incident_matches)
+    assessment = assess_impact_urgency(
+        ticket=ticket,
+        incident_matches=incident_matches,
+        employee=employee,
+        service=service
+        )
     impact = assessment["impact"]
     urgency = assessment["urgency"]
 
@@ -728,9 +732,61 @@ def triage_ticket(ticket_id):
         confidence=assessment["confidence"]
         )
 
-    # --------------------------------------------------------
-    # Check human review
-    # --------------------------------------------------------
+    # ==========================================
+    # CONTEXT-AWARE CONFLICT DETECTION
+    # ==========================================
+
+    incident_conflicts = any(
+        bool(match.get("conflicts"))
+        for match in incident_matches
+    )
+
+    assessment_requires_review = (
+        assessment.get("needs_review") is True
+    )
+
+    ticket_site = str(
+        ticket.get("site") or ""
+    ).strip().casefold()
+
+    employee_site = str(
+        employee.get("site") or ""
+    ).strip().casefold()
+
+    site_mismatch = (
+        bool(ticket_site)
+        and bool(employee_site)
+        and ticket_site != employee_site
+    )
+
+    is_system_account = (
+        str(employee.get("employee_id") or "") == "E19999"
+    )
+
+    identity_sensitive = (
+        service["service_id"] == "SVC-IAM"
+        and subcategory in {
+            "mfa_issue",
+            "password_reset",
+            "account_lockout"
+        }
+    )
+
+    identity_site_conflict = (
+        site_mismatch
+        and not is_system_account
+        and identity_sensitive
+    )
+
+    conflicting_evidence = (
+        incident_conflicts
+        or identity_site_conflict
+    )
+
+
+    # =========================================
+    # CHECK HUMAN REVIEW
+    # =========================================
 
     review_result = check_human_review(
         priority=priority,
@@ -738,7 +794,8 @@ def triage_ticket(ticket_id):
         subcategory=subcategory,
         service_id=service["service_id"],
         employee=employee,
-        confidence=confidence
+        confidence=confidence,
+        conflicting_evidence=conflicting_evidence
     )
 
     # ==========================================
@@ -750,6 +807,20 @@ def triage_ticket(ticket_id):
         review_result["mandatory_review"] = True
 
         if "low_confidence" not in review_result["review_reasons"]:
+            review_result["review_reasons"].append(
+                "low_confidence"
+            )
+
+    # ==========================================
+    # ASSESSMENT REQUIRES REVIEW
+    # ==========================================
+
+    if assessment_requires_review:
+
+        review_result["mandatory_review"] = True
+
+        if "low_confidence" not in review_result["review_reasons"]:
+
             review_result["review_reasons"].append(
                 "low_confidence"
             )
@@ -840,11 +911,30 @@ def triage_ticket(ticket_id):
     # Identify related incident
     # --------------------------------------------------------
 
-    # Do not automatically confirm an incident match
-    # based only on service, region, and site.
-    # Dynamic symptom correlation will be added later.
-
+    # Preserve candidate-only behavior unless Foundry validates a
+    # strong symptom-level relationship against the candidate IDs.
     related_incident_id = None
+    correlation = None
+    if incident_matches:
+        # Correlation is advisory. Never invent an ID or bypass review.
+        correlation = correlate_incidents(ticket, incident_matches)
+        proposed_id = correlation.get("related_incident_id")
+        allowed_ids = {item["incident_id"] for item in incident_matches}
+        if (proposed_id in allowed_ids
+                and correlation.get("confidence", 0) >= 0.90
+                and not correlation.get("needs_review", True)
+                and not next((item.get("conflicts") for item in incident_matches
+                              if item["incident_id"] == proposed_id), [])):
+            related_incident_id = proposed_id
+        log_agent_action(
+            run_id=run_id, ticket_id=ticket_id, step="triage",
+            result={"action": "incident_correlation",
+                    "suggested_id": proposed_id,
+                    "accepted_id": related_incident_id,
+                    "reason": correlation.get("reason", ""),
+                    "needs_review": correlation.get("needs_review", True)},
+            confidence=correlation.get("confidence")
+        )
 
     # --------------------------------------------------------
     # Build structured JSON result
@@ -965,6 +1055,149 @@ def triage_ticket(ticket_id):
 # ============================================================
 
 def main():
+
+    # ==========================================
+    # SINGLE-TICKET RECOVERY MODE
+    # ==========================================
+
+    import sys
+    import os
+
+    if len(sys.argv) == 2:
+
+        ticket_id = sys.argv[1].strip()
+
+        output_path = BASE_DIR / "triage_output.json"
+        failure_path = BASE_DIR / "batch_failures.json"
+
+        if not output_path.exists():
+            raise FileNotFoundError(
+                "Existing triage_output.json not found"
+            )
+
+        with output_path.open(
+            "r", encoding="utf-8"
+        ) as file:
+            existing_results = json.load(file)
+
+        existing_ids = {
+            item["ticket_id"]
+            for item in existing_results
+        }
+
+        if ticket_id in existing_ids:
+            raise ValueError(
+                f"{ticket_id} already has a successful result"
+            )
+
+        if len(existing_results) != 59:
+            raise ValueError(
+                f"Expected 59 existing results, "
+                f"found {len(existing_results)}"
+            )
+
+        # Confirm ticket exists in the source dataset.
+        if get_ticket(ticket_id) is None:
+            raise ValueError(
+                f"Ticket not found: {ticket_id}"
+            )
+
+        print(f"\nRetrying failed ticket: {ticket_id}")
+
+        # Process only the requested ticket.
+        # Do not reset the approval queue.
+        result = triage_ticket(ticket_id)
+
+        if result is None:
+            raise ValueError(
+                f"No result returned for {ticket_id}"
+            )
+
+        if result["ticket_id"] != ticket_id:
+            raise ValueError(
+                "Returned ticket ID does not match request"
+            )
+
+        existing_results.append(result)
+
+        # Preserve original inbox order.
+        import csv
+
+        with (BASE_DIR / "data" / "tickets_inbox.csv").open(
+            "r", encoding="utf-8-sig", newline=""
+        ) as file:
+            inbox_ids = [
+                row["ticket_id"]
+                for row in csv.DictReader(file)
+            ]
+
+        if (
+            len(inbox_ids) != 60
+            or len(set(inbox_ids)) != 60
+            or {r["ticket_id"] for r in existing_results}
+               != set(inbox_ids)
+        ):
+            raise ValueError(
+                "Recovered output does not contain "
+                "exactly the expected 60 ticket IDs"
+            )
+
+        if len(existing_results) != len({
+            r["ticket_id"] for r in existing_results
+        }):
+            raise ValueError(
+                "Duplicate ticket IDs found in recovered results"
+            )
+
+        results_by_id = {
+            r["ticket_id"]: r
+            for r in existing_results
+        }
+
+        ordered_results = [
+            results_by_id[tid]
+            for tid in inbox_ids
+        ]
+
+        # Write to a temporary file before replacing output.
+        temporary_path = output_path.with_suffix(".tmp")
+
+        with temporary_path.open(
+            "w", encoding="utf-8"
+        ) as file:
+            json.dump(
+                ordered_results,
+                file,
+                indent=4,
+                ensure_ascii=False
+            )
+
+        os.replace(temporary_path, output_path)
+
+        # Remove the recovered ticket from failure records.
+        if failure_path.exists():
+
+            with failure_path.open(
+                "r", encoding="utf-8"
+            ) as file:
+                failures = json.load(file)
+
+            failures = [
+                failure
+                for failure in failures
+                if failure["ticket_id"] != ticket_id
+            ]
+
+            with failure_path.open(
+                "w", encoding="utf-8"
+            ) as file:
+                json.dump(failures, file, indent=2)
+
+        print("\nRECOVERY COMPLETE")
+        print("Successful tickets:", len(ordered_results))
+        print("Recovered ticket:", ticket_id)
+
+        return
 
     print("\nLRI HELPDESK BATCH TRIAGE")
     print("=========================")
