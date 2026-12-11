@@ -17,7 +17,6 @@ import {
   MoreHorizontal,
 } from "lucide-react";
 
-import "./App.css";
 
 const initialTickets = [
   {
@@ -81,7 +80,6 @@ function Header({ page, navigate }) {
           className={page === "dashboard" ? "nav-active" : ""}
           onClick={() => navigate("dashboard")}
         >
-          <LayoutDashboard size={16} />
           Dashboard
         </button>
 
@@ -414,14 +412,4 @@ export default function App() {
   );
 }
 
-  return (
-    <div className="app">
-      <Header page={page} navigate={setPage} />
-      {page === "dashboard" ? (
-        <Dashboard tickets={tickets} />
-      ) : (
-        <SubmitTicket onSubmit={addTicket} />
-      )}
-    </div>
-  );
 
