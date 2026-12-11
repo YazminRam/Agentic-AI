@@ -1,335 +1,81 @@
-import React, { useState } from "react";
-import {
-  Ticket,
-  CheckCircle2,
-  Users,
-  Zap,
-  Activity,
-  Clock,
-  ShieldCheck,
-  ArrowUpRight,
-  ArrowDownRight,
-  Search,
-  Filter,
-  MoreHorizontal,
-} from "lucide-react";
-import "./Dashboard.css";
+import { useState } from 'react';
+import Header from '../components/Header.jsx';
+import StatCards from '../components/StatCards.jsx';
+import StatusDonut from '../components/StatusDonut.jsx';
+import TicketTable from '../components/TicketTable.jsx';
+import TicketDetails from '../components/TicketDetails.jsx';
+import { getTickets, reviewTicket } from '../services/api.js';
+import { activityText, lastEvent } from '../ticketStatus.js';
 
-const ticketData = [
-  {
-    time: "Nov 30, 15:24",
-    id: "TKT-1007",
-    activity: "Ticket processed and routed to RG-NET",
-    priority: "P3",
-    status: "Routed",
-  },
-  {
-    time: "Nov 30, 12:37",
-    id: "TKT-1049",
-    activity: "Payroll access request",
-    priority: "P2",
-    status: "Awaiting Approval",
-  },
-  {
-    time: "Nov 30, 11:09",
-    id: "TKT-1023",
-    activity: "LedgerOne posting is slow",
-    priority: "P2",
-    status: "Awaiting Approval",
-  },
-  {
-    time: "Nov 30, 10:22",
-    id: "TKT-1014",
-    activity: "Suspicious email received",
-    priority: "P2",
-    status: "Awaiting Approval",
-  },
-  {
-    time: "Nov 29, 16:45",
-    id: "TKT-1002",
-    activity: "Network connectivity issue resolved",
-    priority: "P3",
-    status: "Completed",
-  },
-];
+const USER = { name: 'Bernal Moreno, V.', initials: 'BM' };
+const PAGE_SIZE = 6;
+const newestFirst = (a, b) => b.time.localeCompare(a.time);
 
-function StatCard({ icon: Icon, title, value, change, color, direction }) {
-  return (
-    <div className="dash-stat-card">
-      <div className={`dash-stat-icon ${color}`}>
-        <Icon size={25} strokeWidth={2} />
-      </div>
-
-      <div className="dash-stat-info">
-        <span className="dash-stat-title">{title}</span>
-        <div className="dash-stat-bottom">
-          <h2>{value}</h2>
-          {change && (
-            <span className={`dash-stat-change ${direction}`}>
-              {direction === "up" ? (
-                <ArrowUpRight size={13} />
-              ) : (
-                <ArrowDownRight size={13} />
-              )}
-              {change}
-            </span>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function TicketChart() {
-  const chartData = [
-    { label: "Auto-Routed", value: 34, color: "#61C2F9", percent: "57%" },
-    { label: "Pending Approval", value: 8, color: "#C2A0F5", percent: "13%" },
-    { label: "In Progress", value: 12, color: "#21388D", percent: "20%" },
-    { label: "Completed", value: 6, color: "#A5A3F5", percent: "10%" },
-  ];
-
-  return (
-    <section className="dash-panel chart-panel">
-      <div className="dash-panel-heading">
-        <div>
-          <h3>
-            <Activity size={19} />
-            Ticket Status
-          </h3>
-          <p>Overview of all submitted tickets</p>
-        </div>
-        <button className="dash-icon-button" aria-label="More options">
-          <MoreHorizontal size={20} />
-        </button>
-      </div>
-
-      <div className="chart-content">
-        <div className="donut-chart">
-          <div className="donut-inner">
-            <strong>60</strong>
-            <span>Total Tickets</span>
-          </div>
-        </div>
-
-        <div className="chart-legend">
-          {chartData.map((item) => (
-            <div className="chart-legend-item" key={item.label}>
-              <span className="legend-dot" style={{ background: item.color }} />
-              <span className="legend-label">{item.label}</span>
-              <strong>{item.value}</strong>
-              <small>{item.percent}</small>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="chart-footer">
-        <span>
-          <i /> Ticket distribution
-        </span>
-        <span>Updated recently</span>
-      </div>
-    </section>
-  );
-}
-
-function ActivityTable() {
-  const [filter, setFilter] = useState("All Activity");
-  const [search, setSearch] = useState("");
-
-  const filteredTickets = ticketData.filter((ticket) => {
-    const matchesFilter =
-      filter === "All Activity" ||
-      (filter === "Approvals" && ticket.status === "Awaiting Approval") ||
-      (filter === "Agent Activity" && ticket.status !== "Awaiting Approval");
-
-    const matchesSearch =
-      ticket.id.toLowerCase().includes(search.toLowerCase()) ||
-      ticket.activity.toLowerCase().includes(search.toLowerCase());
-
-    return matchesFilter && matchesSearch;
-  });
-
-  return (
-    <section className="dash-panel activity-panel">
-      <div className="dash-panel-heading activity-heading">
-        <div>
-          <h3>
-            <Clock size={19} />
-            Recent Activity & Approvals
-          </h3>
-          <p>Monitor the latest ticket activity</p>
-        </div>
-
-        <button className="dash-outline-button">
-          <Filter size={14} /> Filter
-        </button>
-      </div>
-
-      <div className="activity-toolbar">
-        <div className="activity-tabs">
-          {["All Activity", "Approvals", "Agent Activity"].map((item) => (
-            <button
-              key={item}
-              className={filter === item ? "active" : ""}
-              onClick={() => setFilter(item)}
-            >
-              {item}
-              {item === "Approvals" && <span className="tab-count">8</span>}
-            </button>
-          ))}
-        </div>
-
-        <div className="activity-search">
-          <Search size={15} />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search tickets..."
-          />
-        </div>
-      </div>
-
-      <div className="activity-table-wrap">
-        <table className="activity-table">
-          <thead>
-            <tr>
-              <th>TIME (UTC)</th>
-              <th>TICKET ID</th>
-              <th>ACTIVITY / APPROVAL</th>
-              <th>PRIORITY</th>
-              <th>STATUS</th>
-            </tr>
-          </thead>
-
-          <tbody>
-            {filteredTickets.map((ticket) => (
-              <tr key={ticket.id}>
-                <td className="ticket-time">{ticket.time}</td>
-                <td className="ticket-id">{ticket.id}</td>
-                <td className="ticket-description">{ticket.activity}</td>
-                <td>
-                  <span
-                    className={`priority-badge ${ticket.priority.toLowerCase()}`}
-                  >
-                    {ticket.priority}
-                  </span>
-                </td>
-                <td>
-                  <span
-                    className={`ticket-status ${
-                      ticket.status === "Routed"
-                        ? "status-routed"
-                        : ticket.status === "Completed"
-                          ? "status-completed"
-                          : "status-pending"
-                    }`}
-                  >
-                    {ticket.status}
-                  </span>
-                </td>
-              </tr>
-            ))}
-
-            {filteredTickets.length === 0 && (
-              <tr>
-                <td colSpan="5" className="empty-table">
-                  No matching tickets found.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      <div className="table-footer">
-        <span>
-          Showing {filteredTickets.length} of {ticketData.length} activities
-        </span>
-        <button
-          onClick={() => {
-            setFilter("All Activity");
-            setSearch("");
-          }}
-        >
-          Reset filters
-        </button>
-      </div>
-    </section>
-  );
+function buildRows(tickets, view) {
+  if (view === 'agent') {
+    return tickets.flatMap((ticket) =>
+      ticket.history.filter((h) => h.actor === 'Agent')
+        .map((h) => ({ key: ticket.id + h.time, time: h.time, text: h.text, ticket })));
+  }
+  return tickets
+    .filter((t) => view === 'all' || t.status === 'pending')
+    .map((ticket) => ({ key: ticket.id, time: lastEvent(ticket).time, text: activityText(ticket), ticket }));
 }
 
 export default function Dashboard() {
+  const [tickets, setTickets] = useState(getTickets);
+  const [view, setView] = useState('all');
+  const [statusFilter, setStatusFilter] = useState(null);
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(1);
+  const [openId, setOpenId] = useState(null);
+
+  const counts = { processed: 0, pending: 0, progress: 0 };
+  tickets.forEach((t) => { counts[t.status] += 1; });
+
+  const showView = (next) => { setView(next); setStatusFilter(null); setQuery(''); setPage(1); };
+  const showStatus = (status) => { showView('all'); setStatusFilter(status); };
+  const selectCard = (key) => {
+    if (key === 'all') showView('all');
+    else if (key === 'pending') showView('approvals');
+    else showStatus(key);
+  };
+
+  const needle = query.trim().toLowerCase();
+  const rows = buildRows(tickets, view)
+    .filter(({ ticket }) => !statusFilter || ticket.status === statusFilter)
+    .filter(({ ticket, text }) =>
+      [ticket.id, ticket.subject, ticket.requester, ticket.site, text].join(' ').toLowerCase().includes(needle))
+    .sort(newestFirst);
+  const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+
+  const openTicket = tickets.find((t) => t.id === openId);
+  const review = (ticket, decision, note) => {
+    const updated = reviewTicket(ticket, decision, note, USER.name);
+    setTickets((all) => all.map((t) => (t.id === updated.id ? updated : t)));
+  };
+
   return (
-    <main className="dashboard-container">
-      <div className="dashboard-welcome">
-        <div>
-          <span className="welcome-label">OVERVIEW</span>
-          <h1>Dashboard</h1>
-          <p>Welcome back! Here's what's happening with your IT helpdesk.</p>
+    <div className="shell">
+      <Header user={USER}
+        pending={tickets.filter((t) => t.status === 'pending').reverse()}
+        onOpenTicket={setOpenId} onSelectView={showView}
+        onReset={() => { setTickets(getTickets()); showView('all'); }} />
+      <main>
+        <StatCards total={tickets.length} counts={counts} onSelect={selectCard} />
+        <div className="main-grid">
+          <StatusDonut total={tickets.length} counts={counts} selected={statusFilter}
+            onSelect={(key) => (key === statusFilter ? showView('all') : showStatus(key))} />
+          <TicketTable rows={rows.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)}
+            view={view} onView={showView} pendingCount={counts.pending}
+            statusFilter={statusFilter} onClearStatus={() => showView('all')}
+            query={query} onQuery={(q) => { setQuery(q); setPage(1); }}
+            page={currentPage} pageCount={pageCount} resultCount={rows.length} onPage={setPage}
+            onOpenTicket={setOpenId} />
         </div>
-
-        <div className="dashboard-date">
-          <Clock size={15} />
-          Live dashboard
-          <span className="live-dot" />
-        </div>
-      </div>
-
-      <div className="dashboard-stats">
-        <StatCard
-          icon={Ticket}
-          title="Total Tickets"
-          value="60"
-          change="12%"
-          direction="up"
-          color="stat-blue"
-        />
-        <StatCard
-          icon={CheckCircle2}
-          title="Processed"
-          value="42"
-          change="8%"
-          direction="up"
-          color="stat-green"
-        />
-        <StatCard
-          icon={Users}
-          title="Pending Approval"
-          value="8"
-          change="2"
-          direction="down"
-          color="stat-purple"
-        />
-        <StatCard
-          icon={Zap}
-          title="Auto-Routed"
-          value="34"
-          change="81%"
-          direction="up"
-          color="stat-yellow"
-        />
-      </div>
-
-      <div className="dashboard-main-grid">
-        <TicketChart />
-        <ActivityTable />
-      </div>
-
-      <div className="dashboard-bottom">
-        <div className="agent-health">
-          <div className="health-icon">
-            <ShieldCheck size={19} />
-          </div>
-          <div>
-            <strong>AI Agent Operational</strong>
-            <span>All systems functioning normally</span>
-          </div>
-          <span className="health-indicator">Online</span>
-        </div>
-
-        <span className="dashboard-updated">Last updated: Just now</span>
-      </div>
-    </main>
+      </main>
+      {openTicket && <TicketDetails key={openTicket.id} ticket={openTicket} onClose={() => setOpenId(null)} onReview={review} />}
+    </div>
   );
 }
