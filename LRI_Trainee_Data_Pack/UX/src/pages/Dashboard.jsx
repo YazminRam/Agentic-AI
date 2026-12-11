@@ -7,7 +7,7 @@ import TicketDetails from "../components/TicketDetails.jsx";
 import { getTickets, reviewTicket } from "../services/api.js";
 import { activityText, lastEvent } from "../ticketStatus.js";
 
-const USER = { name: "Bernal Moreno, V.", initials: "BM" };
+const USER = { name: "Lydian Industries, L.", initials: "LR" };
 const PAGE_SIZE = 6;
 const newestFirst = (a, b) => b.time.localeCompare(a.time);
 
