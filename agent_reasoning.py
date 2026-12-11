@@ -1,46 +1,89 @@
-# ============================================================
+# ==========================================
 # LRI AGENT REASONING
-# AI Agent Architect: Ian Giles
-#
-# Purpose:
-# Classify IT helpdesk tickets using Microsoft Foundry GPT-4.1.
-# ============================================================
+# AI Ticket Classification
+# ==========================================
 
-import os
 import csv
 import json
-
 from pathlib import Path
 from dataclasses import dataclass
-from openai import OpenAI
+
+from azure.identity import AzureCliCredential
+
+from foundry_client import (
+    MODEL_DEPLOYMENT,
+    create_project_client,
+    get_model_client
+)
 
 
-# ============================================================
+# ==========================================
 # CONFIGURATION
-# ============================================================
+# ==========================================
 
 BASE_DIR = Path(__file__).resolve().parent
 
 SERVICES_FILE = BASE_DIR / "data" / "services.csv"
 
-MODEL_NAME = "gpt-6.1-sol"
+# ==========================================
+# APPROVED CLASSIFICATION VALUES
+# ==========================================
 
+VALID_CATEGORIES = {
+    "Access",
+    "Hardware",
+    "Network",
+    "Application",
+    "Security",
+    "Service Request"
+}
 
-# ============================================================
+VALID_SUBCATEGORIES = {
+    "account_locked",
+    "collaboration",
+    "connectivity",
+    "crm",
+    "data_exposure",
+    "email",
+    "erp",
+    "field_app",
+    "how_to",
+    "hr_portal",
+    "laptop",
+    "lost_device",
+    "malware",
+    "mes",
+    "mfa_issue",
+    "mobile",
+    "new_hire_setup",
+    "password_reset",
+    "payroll",
+    "peripheral",
+    "permission_request",
+    "phishing",
+    "printer",
+    "privileged_access",
+    "software_install",
+    "vpn",
+    "wifi"
+}
+
+# ==========================================
 # CLASSIFICATION STRUCTURE
-# ============================================================
+# ==========================================
 
 @dataclass
 class TicketClassification:
+
     category: str
     subcategory: str
-    service_id: str
+    service_id: str | None
     confidence: float
 
 
-# ============================================================
-# LOAD AVAILABLE SERVICES
-# ============================================================
+# ==========================================
+# LOAD SERVICES
+# ==========================================
 
 def load_services():
 
@@ -53,14 +96,16 @@ def load_services():
         return list(csv.DictReader(file))
 
 
-# ============================================================
-# VALIDATE AI CLASSIFICATION
-# ============================================================
+# ==========================================
+# VALIDATE CLASSIFICATION
+# ==========================================
 
 def validate_classification(result):
 
     if not isinstance(result, dict):
-        raise ValueError("Classification must be a dictionary")
+        raise ValueError(
+            "Classification must be a dictionary"
+        )
 
     required_fields = [
         "category",
@@ -76,7 +121,7 @@ def validate_classification(result):
                 f"Missing classification field: {field}"
             )
 
-    for field in ("category", "subcategory", "service_id"):
+    for field in ("category", "subcategory"):
 
         if (
             not isinstance(result[field], str)
@@ -86,6 +131,30 @@ def validate_classification(result):
                 f"{field} must be a nonempty string"
             )
 
+    # Validate approved categories
+    if result["category"] not in VALID_CATEGORIES:
+        raise ValueError(
+            f"Invalid category: {result['category']}"
+        )
+
+    # Validate approved subcategories
+    if result["subcategory"] not in VALID_SUBCATEGORIES:
+        raise ValueError(
+            f"Invalid subcategory: {result['subcategory']}"
+        )
+
+    service_id = result["service_id"]
+
+    if service_id is not None:
+
+        if (
+            not isinstance(service_id, str)
+            or not service_id.strip()
+        ):
+            raise ValueError(
+                "service_id must be a nonempty string or null"
+            )
+
     confidence = result["confidence"]
 
     if (
@@ -93,37 +162,9 @@ def validate_classification(result):
         or not isinstance(confidence, (int, float))
         or not 0 <= confidence <= 1
     ):
+
         raise ValueError(
             "Confidence must be between 0 and 1"
-        )
-    valid_categories = {
-        "Access",
-        "Hardware",
-        "Network",
-        "Application",
-        "Security",
-        "Service Request"
-    }
-
-    valid_subcategories = {
-        "account_locked", "collaboration", "connectivity",
-        "crm", "data_exposure", "email", "erp",
-        "field_app", "how_to", "hr_portal", "laptop",
-        "lost_device", "malware", "mes", "mfa_issue",
-        "mobile", "new_hire_setup", "password_reset",
-        "payroll", "peripheral", "permission_request",
-        "phishing", "printer", "privileged_access",
-        "software_install", "vpn", "wifi"
-    }
-
-    if result["category"] not in valid_categories:
-        raise ValueError(
-            f"Unknown category: {result['category']}"
-        )
-
-    if result["subcategory"] not in valid_subcategories:
-        raise ValueError(
-            f"Unknown subcategory: {result['subcategory']}"
         )
 
     valid_services = {
@@ -131,7 +172,10 @@ def validate_classification(result):
         for service in load_services()
     }
 
-    if result["service_id"] not in valid_services:
+    if (
+        service_id is not None
+        and service_id not in valid_services
+    ):
         raise ValueError(
             "AI returned an unknown service ID"
         )
@@ -144,11 +188,16 @@ def validate_classification(result):
     )
 
 
-# ============================================================
+# ==========================================
 # AI TICKET CLASSIFICATION
-# ============================================================
+# ==========================================
 
 def classify_ticket(ticket):
+
+    if not MODEL_DEPLOYMENT:
+        raise ValueError(
+            "FOUNDRY_MODEL_DEPLOYMENT is not configured"
+        )
 
     services = load_services()
 
@@ -159,234 +208,126 @@ def classify_ticket(ticket):
         for service in services
     )
 
+    category_options = "\n".join(
+        sorted(VALID_CATEGORIES)
+        )
+
+    subcategory_options = "\n".join(
+        sorted(VALID_SUBCATEGORIES)
+        )
+
     prompt = f"""
-You are an IT Helpdesk Triage Agent for LRI.
+    You are an IT Helpdesk Triage Agent for
+    Lydian Ridge Industries (LRI).
 
-Analyze the following helpdesk ticket.
+    Analyze the following helpdesk ticket.
 
-Ticket Subject:
-{ticket['subject']}
+    TICKET SUBJECT:
+    {ticket['subject']}
 
-Ticket Description:
-{ticket['description']}
+    TICKET DESCRIPTION:
+    {ticket['description']}
 
-Available LRI Services:
-{service_catalog}
+    AVAILABLE SERVICES:
+    {service_catalog}
 
-Your task:
+    APPROVED CATEGORIES:
+    {category_options}
 
-1. Identify the ticket category.
-2. Identify the ticket subcategory.
-3. Identify the primary affected service.
-4. Provide a classification confidence score.
-Allowed Categories:
-- Access
-- Hardware
-- Network
-- Application
-- Security
-- Service Request
+    APPROVED SUBCATEGORIES:
+    {subcategory_options}
 
-Allowed Subcategories:
-- account_locked
-- collaboration
-- connectivity
-- crm
-- data_exposure
-- email
-- erp
-- field_app
-- how_to
-- hr_portal
-- laptop
-- lost_device
-- malware
-- mes
-- mfa_issue
-- mobile
-- new_hire_setup
-- password_reset
-- payroll
-- peripheral
-- permission_request
-- phishing
-- printer
-- privileged_access
-- software_install
-- vpn
-- wifi
+    CLASSIFICATION RULES:
 
-Classification Rules:
-- Select exactly one category from Allowed Categories.
-- Select exactly one subcategory from Allowed Subcategories.
-- Never invent category or subcategory values.
-- Select the primary affected service from the LRI catalog.
-- For setup and information requests, consider Service Request.
-- Return valid JSON only.
-Rules:
+    - Select exactly one approved category.
+    - Select exactly one approved subcategory.
+    - Use the exact spelling and capitalization.
+    - Do not invent category or subcategory values.
+    - Do not create descriptive alternatives.
+    - If the service cannot be identified reliably, return service_id as null.
+    - Lower confidence when the ticket is ambiguous.
 
-- Only select service IDs from the provided catalog.
-- Base decisions on the ticket information.
-- Do not invent services.
-- Distinguish the directly affected service from
-  business applications mentioned as consequences.
-- If the information is unclear, lower confidence.
-- Confidence must be between 0 and 1.
-- Return only a valid JSON object.
-- Do not include Markdown formatting.
+    TASK:
 
-Required JSON structure:
+    1. Identify the ticket category.
+    2. Identify the subcategory.
+    3. Identify the primary affected service.
+    4. Provide a classification confidence score.
 
-{{
-    "category": "Network",
-    "subcategory": "vpn",
-    "service_id": "SVC-VPN",
-    "confidence": 0.91
-}}
+    CATEGORY VALIDATION RULES:
 
-The values above illustrate the required JSON structure.
-Determine the actual values independently.
-"""
+    - You must select category from the approved category list provided below.
+    - Do not invent category names.
+    - Do not create synonyms.
+    - Return the exact spelling and capitalization.
+    - If the ticket is ambiguous, use the approved fallback category.
 
-    client = OpenAI(
-        base_url=os.environ["AZURE_OPENAI_ENDPOINT"],
-        api_key=os.environ["AZURE_OPENAI_API_KEY"]
-    )
+    RULES:
 
-    response = client.responses.create(
-        model=MODEL_NAME,
-        input=prompt
-    )
+    - Only select service IDs from the catalog.
+    - Base decisions on ticket information.
+    - Never invent services.
+    - Distinguish the affected service from applications mentioned as consequences.
+    - Lower confidence when information is unclear.
+    - Confidence must be between 0 and 1.
+    - Return only valid JSON.
+    - Do not include Markdown formatting.
+
+    SERVICE SELECTION RULES:
+
+    - Examine all available services carefully.
+    - Select a service only when supported by the ticket description.
+    - Distinguish the primary affected service from secondary applications.
+    - Do not invent service IDs.
+    - If the ticket is ambiguous, lower confidence.
+    - If no service can be determined reliably, return service_id as null.
+
+    REQUIRED OUTPUT:
+
+    {{
+        "category": "Network",
+        "subcategory": "vpn",
+        "service_id": "SVC-VPN",
+        "confidence": 0.91
+    }}
+
+    The example demonstrates the JSON structure.
+    Determine actual values independently.
+    """
+
+    # ======================================
+    # CONNECT TO FOUNDRY
+    # ======================================
+
+    with (
+        AzureCliCredential() as credential,
+        create_project_client(credential) as project
+    ):
+
+        with get_model_client(project) as client:
+
+            response = client.responses.create(
+                model=MODEL_DEPLOYMENT,
+                input=prompt
+            )
+
+    # ======================================
+    # PARSE RESPONSE
+    # ======================================
 
     classification_data = json.loads(
         response.output_text
     )
 
+    # ======================================
+    # VALIDATE RESPONSE
+    # ======================================
+
     return validate_classification(
         classification_data
     )
-# ============================================================
-# AI IMPACT AND URGENCY ASSESSMENT
-# ============================================================
 
-def assess_impact_urgency(ticket, employee, service, incidents):
-    """
-    Ask Microsoft Foundry to assess impact and urgency
-    using the official LRI priority policy.
-
-    Python will calculate the final priority separately.
-    """
-
-    policy_file = BASE_DIR / "reference" / "priority_matrix.json"
-
-    with open(policy_file, encoding="utf-8") as file:
-        policy = json.load(file)
-
-    assessment_context = {
-        "ticket": {
-            "subject": ticket["subject"],
-            "description": ticket["description"]
-        },
-        "employee": {
-            "department": employee["department"],
-            "site": employee["site"],
-            "region": employee["region"]
-        },
-        "service": {
-            "name": service["name"],
-            "criticality": service["criticality"]
-        },
-        "incident_candidates": [
-            {
-                "incident_id": incident["incident_id"],
-                "title": incident["title"],
-                "status": incident["status"]
-            }
-            for incident in incidents
-        ],
-        "impact_rules": policy["impact"],
-        "urgency_rules": policy["urgency"]
-    }
-
-    prompt = f"""
-You are an IT helpdesk impact and urgency assessor.
-
-Evaluate the following ticket using the official
-LRI impact and urgency definitions.
-
-Context:
-{json.dumps(assessment_context, indent=2)}
-
-Rules:
-- Impact and urgency must each be integers 1, 2, or 3.
-- Use only evidence in the provided context.
-- Do not invent deadlines, affected users, or workarounds.
-- A critical service alone does not prove impact 1.
-- An incident candidate is not a confirmed relationship.
-- If the deadline is unknown, do not assume it is under 4 hours.
-- If the evidence is incomplete, identify missing information.
-- Explain each assessment briefly.
-- Return only valid JSON, without Markdown.
-
-Required JSON fields:
-impact, urgency, impact_reason, urgency_reason,
-missing_info, needs_review
-
-Use this JSON structure:
-{{
-    "impact": 2,
-    "urgency": 2,
-    "impact_reason": "Explanation based on evidence",
-    "urgency_reason": "Explanation based on evidence",
-    "missing_info": [],
-    "needs_review": false
-}}
-
-The numbers shown are examples, not predetermined answers.
-"""
-
-    client = OpenAI(
-        base_url=os.environ["AZURE_OPENAI_ENDPOINT"],
-        api_key=os.environ["AZURE_OPENAI_API_KEY"]
-    )
-
-    response = client.responses.create(
-        model=MODEL_NAME,
-        input=prompt
-    )
-
-    assessment = json.loads(response.output_text)
-
-    if not isinstance(assessment, dict):
-        raise ValueError("Invalid impact/urgency assessment")
-
-    for field in ("impact", "urgency"):
-        value = assessment.get(field)
-
-        if type(value) is not int or value not in (1, 2, 3):
-            raise ValueError(f"Invalid {field}: {value}")
-
-    for field in ("impact_reason", "urgency_reason"):
-        if not isinstance(assessment.get(field), str):
-            raise ValueError(f"Invalid {field}")
-
-    if not isinstance(assessment.get("missing_info"), list):
-        raise ValueError("missing_info must be a list")
-
-    if not all(
-        isinstance(item, str)
-        for item in assessment["missing_info"]
-    ):
-        raise ValueError("missing_info entries must be strings")
-
-    if type(assessment.get("needs_review")) is not bool:
-        raise ValueError("needs_review must be a boolean")
-
-    return assessment
-# ============================================================
-# AI INCIDENT CORRELATION
-# ============================================================
-
+# Incident correlation adapted from Ian's implementation.
 def correlate_incidents(ticket, incidents):
     """
     Compare ticket symptoms with active incident candidates.
@@ -405,12 +346,15 @@ def correlate_incidents(ticket, incidents):
 
     incident_context = [
         {
-            "incident_id": incident["incident_id"],
-            "title": incident["title"],
-            "status": incident["status"],
-            "priority": incident["priority"]
+        "incident_id": incident["incident_id"],
+        "title": incident.get("title", ""),
+        "status": incident.get("status", "unknown"),
+        "priority": incident.get("priority", "unknown"),
+        "match_status": incident.get("match_status"),
+        "evidence": incident.get("evidence", []),
+        "conflicts": incident.get("conflicts", [])
         }
-        for incident in incidents
+    for incident in incidents
     ]
 
     prompt = f"""
@@ -446,15 +390,15 @@ Required JSON structure:
 }}
 """
 
-    client = OpenAI(
-        base_url=os.environ["AZURE_OPENAI_ENDPOINT"],
-        api_key=os.environ["AZURE_OPENAI_API_KEY"]
-    )
-
-    response = client.responses.create(
-        model=MODEL_NAME,
-        input=prompt
-    )
+    if not MODEL_DEPLOYMENT:
+        raise ValueError("FOUNDRY_MODEL_DEPLOYMENT is not configured")
+    with (AzureCliCredential() as credential,
+          create_project_client(credential) as project):
+        with get_model_client(project) as client:
+            response = client.responses.create(
+                model=MODEL_DEPLOYMENT,
+                input=prompt
+            )
 
     result = json.loads(response.output_text)
 
@@ -489,6 +433,116 @@ Required JSON structure:
     # Do not automatically accept uncertain correlations.
     if incident_id is not None and confidence < 0.90:
         result["related_incident_id"] = None
+        result["needs_review"] = True
+
+    return result
+# ============================================================
+# AI DUPLICATE TICKET VALIDATION
+# ============================================================
+
+def validate_duplicate(ticket, candidates):
+    """
+    Use Microsoft Foundry to determine whether a ticket
+    is a follow-up or duplicate of an earlier ticket.
+
+    Returns a parent ticket ID only when the evidence
+    strongly supports the relationship.
+    """
+
+    if not candidates:
+        return {
+            "duplicate_of": None,
+            "confidence": 1.0,
+            "reason": "No duplicate candidates found.",
+            "needs_review": False
+        }
+
+    prompt = f"""
+You are an IT helpdesk duplicate ticket analyst for LRI.
+
+Determine whether the current ticket is a duplicate
+or follow-up of an earlier ticket.
+
+Current Ticket:
+{json.dumps(ticket, indent=2)}
+
+Candidate Tickets:
+{json.dumps(candidates, indent=2)}
+
+Rules:
+- Compare the underlying issue, not just shared words.
+- Same requester alone does not prove duplication.
+- Follow-up messages about the same issue are duplicates.
+- Different devices, locations, or symptoms may indicate
+  unrelated incidents.
+- Automated monitoring alerts must not be grouped solely
+  because they share a monitoring requester.
+- Select only a parent_ticket_id from the candidates.
+- If evidence is insufficient, return null.
+- Return only valid JSON.
+
+Required JSON:
+{{
+    "duplicate_of": null,
+    "confidence": 0.0,
+    "reason": "Explain the evidence.",
+    "needs_review": true
+}}
+"""
+
+    if not MODEL_DEPLOYMENT:
+        raise ValueError(
+            "FOUNDRY_MODEL_DEPLOYMENT is not configured"
+        )
+
+    with (
+        AzureCliCredential() as credential,
+        create_project_client(credential) as project
+    ):
+        with get_model_client(project) as client:
+            response = client.responses.create(
+                model=MODEL_DEPLOYMENT,
+                input=prompt
+            )
+
+    result = json.loads(response.output_text)
+
+    if not isinstance(result, dict):
+        raise ValueError("Invalid duplicate validation response")
+
+    valid_ids = {
+        candidate["parent_ticket_id"]
+        for candidate in candidates
+    }
+
+    duplicate_id = result.get("duplicate_of")
+
+    if duplicate_id is not None and duplicate_id not in valid_ids:
+        raise ValueError("AI returned an unknown parent ticket ID")
+
+    confidence = result.get("confidence")
+
+    if (
+        isinstance(confidence, bool)
+        or not isinstance(confidence, (int, float))
+        or not 0 <= confidence <= 1
+    ):
+        raise ValueError("Invalid duplicate confidence")
+
+    if not isinstance(result.get("reason"), str):
+        raise ValueError("Missing duplicate reasoning")
+
+    if type(result.get("needs_review")) is not bool:
+        raise ValueError("Invalid duplicate needs_review value")
+
+    if (
+        duplicate_id is not None
+        and (
+            confidence < 0.90
+            or result["needs_review"]
+        )
+    ):
+        result["duplicate_of"] = None
         result["needs_review"] = True
 
     return result

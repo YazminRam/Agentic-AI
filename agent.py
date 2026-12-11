@@ -1,4 +1,4 @@
-# ============================================================
+# ============================================================m
 # LRI HELPDESK TRIAGE AGENT
 # AI Agent Architect: Ian Giles
 # Project: AI Agentic Bootcamp
@@ -13,17 +13,25 @@
 
 import csv
 import json
-import re
-import sys
 from pathlib import Path
 import uuid
 
-from foundry_tool_dispatcher import submit_validated_approval
-
 from agent_reasoning import (
     classify_ticket,
-    assess_impact_urgency,
-    correlate_incidents
+    correlate_incidents,
+    validate_duplicate
+)
+from agent_tools import (get_employee_context,
+                        log_agent_action,
+                        submit_for_approval,
+                        reset_test_approval_queue)
+from impact_urgency import assess_impact_urgency
+from priority_engine import calculate_ticket_priority
+from incident_engine import find_related_incidents
+from knowledge_engine import search_knowledge_base
+from similar_ticket_engine import (
+    find_similar_tickets,
+    find_current_duplicates
 )
 
 
@@ -40,6 +48,8 @@ OUTPUT_FILE = BASE_DIR / "triage_output.json"
 
 TEST_TICKET_ID = "TKT-1007"
 
+def is_true(value):
+    return str(value).strip().lower() == "true"
 
 # ============================================================
 # STEP 1: READ CSV DATA
@@ -85,12 +95,17 @@ def get_ticket(ticket_id):
 # ============================================================
 
 def get_employee(employee_id):
+    """
+    Retrieve employee information
+    from the SQLite database.
+    """
 
-    return read_csv_record(
-        "employees.csv",
-        "employee_id",
-        employee_id
-    )
+    employee = get_employee_context(employee_id)
+
+    if not employee or "error" in employee:
+        return None
+
+    return employee
 
 
 # ============================================================
@@ -107,57 +122,7 @@ def get_service(service_id):
 
 
 # ============================================================
-# STEP 5: CHECK ACTIVE INCIDENTS
-# ============================================================
-
-def get_active_incidents(service_id, region, site):
-    """
-    Find candidate incidents matching service,
-    region, and site.
-
-    Symptom verification is required before
-    confirming an incident relationship.
-    """
-
-    file_path = DATA_DIR / "active_incidents.json"
-
-    with open(file_path, encoding="utf-8") as file:
-        incidents = json.load(file)
-
-    matches = []
-
-    for incident in incidents:
-
-        service_matches = (
-            incident["service_id"] == service_id
-        )
-
-        region_matches = (
-            incident["region"] == region
-            or incident["region"] == "GLOBAL"
-        )
-
-        affected_sites = incident.get(
-            "affected_sites", []
-        )
-
-        site_matches = (
-            site in affected_sites
-            or "ALL" in affected_sites
-        )
-
-        if (
-            service_matches
-            and region_matches
-            and site_matches
-        ):
-            matches.append(incident)
-
-    return matches
-
-
-# ============================================================
-# STEP 6: CALCULATE PRIORITY
+# STEP 5: CALCULATE PRIORITY
 # ============================================================
 
 def calculate_priority(impact, urgency):
@@ -190,66 +155,9 @@ def calculate_priority(impact, urgency):
 
     return priority
 
-# ============================================================
-# APPLY PRIORITY OVERRIDES
-# ============================================================
-
-def apply_priority_overrides(
-    priority,
-    confirmed_triggers
-):
-    """
-    Apply confirmed LRI priority overrides.
-
-    Overrides can only increase priority.
-    Unconfirmed triggers must go to human review.
-    """
-
-    priority_rank = {
-        "P1": 1,
-        "P2": 2,
-        "P3": 3,
-        "P4": 4
-    }
-
-    override_targets = {
-        "plant_production_line_stopped": "P1",
-        "security_confirmed_exposure_malware_or_lost_device": "P2",
-        "payroll_run_at_risk": "P2"
-    }
-
-    if priority not in priority_rank:
-        raise ValueError("Unknown priority")
-
-    if not isinstance(confirmed_triggers, list):
-        raise ValueError("Triggers must be a list")
-
-    final_priority = priority
-    applied_overrides = []
-
-    for trigger in confirmed_triggers:
-
-        if trigger not in override_targets:
-            raise ValueError(
-                f"Unknown priority override: {trigger}"
-            )
-
-        target_priority = override_targets[trigger]
-
-        if (
-            priority_rank[target_priority]
-            < priority_rank[final_priority]
-        ):
-            final_priority = target_priority
-            applied_overrides.append(trigger)
-
-    return {
-        "priority": final_priority,
-        "applied_overrides": applied_overrides
-    }
 
 # ============================================================
-# STEP 7: CHECK HUMAN REVIEW
+# STEP 6: CHECK HUMAN REVIEW
 # ============================================================
 
 def check_human_review(
@@ -261,7 +169,7 @@ def check_human_review(
     confidence,
     conflicting_evidence=False,
     prohibited_action=False
-):
+    ):
     """
     Evaluate mandatory human-review conditions.
     """
@@ -326,7 +234,7 @@ def check_human_review(
 
 
 # ============================================================
-# STEP 8: SAVE JSON OUTPUT
+# STEP 7: SAVE JSON OUTPUT
 # ============================================================
 
 def save_triage_output(results):
@@ -352,11 +260,147 @@ def save_triage_output(results):
     print("\nJSON output saved to:", OUTPUT_FILE)
 
 
+# ==========================================
+# UNKNOWN SERVICE FALLBACK
+# ==========================================
+
+def handle_unknown_service(
+    ticket,
+    classification,
+    run_id
+):
+    """
+    Handle tickets where the affected service
+    cannot be identified.
+
+    No service-specific actions are executed.
+    """
+
+    ticket_id = ticket["ticket_id"]
+
+    print("\nUNKNOWN SERVICE FALLBACK")
+    print("Ticket:", ticket_id)
+
+    # Assess impact and urgency from available evidence
+    assessment = assess_impact_urgency(ticket)
+
+    priority_result = calculate_ticket_priority(
+        impact=assessment["impact"],
+        urgency=assessment["urgency"],
+        plant_stopped=assessment["plant_stopped"],
+        security_exposure=assessment["security_exposure"],
+        payroll_at_risk=assessment["payroll_at_risk"]
+    )
+
+    priority = priority_result["priority"]
+
+    missing_info = [
+        "Affected application, device, or service",
+        "Specific error or symptoms",
+        "Number of affected users",
+        "Whether business or production work is stopped"
+    ]
+
+    review_reasons = []
+
+    if priority in ("P1", "P2"):
+        review_reasons.append("p1_p2")
+
+    if classification.confidence < 0.78:
+        review_reasons.append("low_confidence")
+
+    if assessment["confidence"] < 0.78:
+        if "low_confidence" not in review_reasons:
+            review_reasons.append("low_confidence")
+
+    # An unidentified service requires clarification.
+    # Keep the ticket in human review.
+    mandatory_review = True
+
+    if not review_reasons:
+        review_reasons.append("low_confidence")
+
+    resolver_group = "RG-SD-L1"
+
+    proposed_action = {
+        "action": "assign_ticket",
+        "resolver_group_id": resolver_group
+    }
+
+    approval_result = submit_for_approval(
+        ticket_id=ticket_id,
+        proposed_action=proposed_action,
+        reason=review_reasons
+    )
+
+    log_agent_action(
+        run_id=run_id,
+        ticket_id=ticket_id,
+        step="review",
+        result={
+            "tool": "submit_for_approval",
+            "approval_id": approval_result["approval_id"],
+            "status": approval_result["status"],
+            "already_exists": approval_result["already_exists"],
+            "review_reasons": review_reasons
+        },
+        confidence=classification.confidence
+    )
+
+    result = {
+        "ticket_id": ticket_id,
+        "category": classification.category,
+        "subcategory": classification.subcategory,
+        "service_id": None,
+        "impact": assessment["impact"],
+        "urgency": assessment["urgency"],
+        "priority": priority,
+        "resolver_group_id": resolver_group,
+        "related_incident_id": None,
+        "duplicate_of": None,
+        "mandatory_review": mandatory_review,
+        "review_reasons": review_reasons,
+        "proposed_actions": [
+            "submit_for_approval"
+        ],
+        "confidence": classification.confidence,
+        "evidence": [
+            {
+                "source": "ticket",
+                "ref_id": ticket_id,
+                "note": (
+                    "Insufficient information to identify "
+                    "the affected service"
+                )
+            },
+            {
+                "source": "policy",
+                "ref_id": "priority_matrix",
+                "note": (
+                    f"Impact {assessment['impact']} x "
+                    f"Urgency {assessment['urgency']} "
+                    f"= {priority}"
+                )
+            }
+        ],
+        "missing_info": missing_info,
+        "reply_draft": None
+    }
+
+    print("\nFallback triage completed.")
+    print("Priority:", priority)
+    print("Human review:", mandatory_review)
+    print("Approval:", approval_result["approval_id"])
+
+    return result
+
 # ============================================================
-# STEP 9: AGENT ORCHESTRATION
+# STEP 8: AGENT ORCHESTRATION
 # ============================================================
 
 def triage_ticket(ticket_id):
+
+    run_id = str(uuid.uuid4())
 
     print("\nLRI Helpdesk Triage Agent")
     print("-------------------------")
@@ -383,6 +427,19 @@ def triage_ticket(ticket_id):
     employee = get_employee(
         ticket["requester_id"]
     )
+    log_agent_action(
+        run_id=run_id,
+        ticket_id=ticket_id,
+        step="context",
+        result={
+            "tool": "get_employee_context",
+            "requester_id": ticket["requester_id"],
+            "status": (
+                "success" if employee else "not_found"
+            )
+        },
+        confidence=None
+    )
 
     if not employee:
         print("Employee not found.")
@@ -405,6 +462,18 @@ def triage_ticket(ticket_id):
 
     classification = classify_ticket(ticket)
 
+    # ==========================================
+    # HANDLE UNKNOWN SERVICE
+    # ==========================================
+
+    if classification.service_id is None:
+
+        return handle_unknown_service(
+            ticket=ticket,
+            classification=classification,
+            run_id=run_id
+        )
+
     category = classification.category
     subcategory = classification.subcategory
     service_id = classification.service_id
@@ -426,6 +495,159 @@ def triage_ticket(ticket_id):
         print("Service not found:", service_id)
         return None
 
+    # ==========================================
+    # INCIDENT CORRELATION
+    # ==========================================
+
+    print("\nChecking related incidents...")
+
+    incident_matches = find_related_incidents(
+        ticket=ticket,
+        employee=employee,
+        service_id=classification.service_id
+    )
+
+    # Display each incident candidate
+    for match in incident_matches:
+
+        print(
+            f"Incident: {match['incident_id']} | "
+            f"Match: {match['match_status']} | "
+            f"Score: {match['confidence']}"
+        )
+
+        print("Evidence:", match["evidence"])
+        print("Conflicts:", match["conflicts"])
+
+
+    # Record ONE audit event for the lookup
+    log_agent_action(
+        run_id=run_id,
+        ticket_id=ticket_id,
+        step="context",
+        result={
+            "tool": "find_related_incidents",
+            "matches": incident_matches,
+            "status": "completed"
+        },
+        confidence=None)
+
+    # ==========================================
+    # KNOWLEDGE BASE SEARCH
+    # ==========================================
+
+    print("\nSearching LRI knowledge base...")
+
+    kb_query = (
+        ticket["subject"] + " " +
+        ticket["description"]
+    )
+
+    kb_results = search_knowledge_base(
+        service_id=classification.service_id,
+        query=kb_query,
+        limit=5
+    )
+
+    print(
+        f"Knowledge articles found: {len(kb_results)}"
+    )
+
+    #Display matching articles
+    for article in kb_results:
+
+        print("\nArticle:", article["kb_id"])
+        print("Title:", article["title"])
+        print("Status:", article["status"])
+
+        print(
+            "Safe for reply:",
+            article["safe_for_agent_reply"]
+        )
+
+        print(
+            "Match score:",
+            article["match_score"]
+        )
+
+
+    # Identify approved troubleshooting articles
+    safe_kb_articles = [
+        article
+        for article in kb_results
+        if (
+            article["status"] == "current"
+            and article["safe_for_agent_reply"] is True
+            and article["steps"]
+        )
+    ]
+
+    print(
+        "\nApproved troubleshooting articles:",
+        len(safe_kb_articles)
+    )
+
+
+    # Record ONE audit event
+    log_agent_action(
+        run_id=run_id,
+        ticket_id=ticket_id,
+        step="context",
+        result={
+            "tool": "search_knowledge_base",
+            "service_id": classification.service_id,
+            "articles_found": len(kb_results),
+            "article_ids": [
+                article["kb_id"]
+                for article in kb_results
+            ],
+            "approved_articles": [
+                article["kb_id"]
+                for article in safe_kb_articles
+            ],
+            "status": "completed"
+        },
+        confidence=None
+    )
+
+    # ==========================================
+    # SIMILAR HISTORICAL TICKETS
+    # ==========================================
+
+    print("\nSearching historical tickets...")
+
+    similar_tickets = find_similar_tickets(
+        ticket=ticket,
+        service_id=service_id,
+        limit=5
+    )
+
+    print(
+        f"Similar historical tickets: "
+        f"{len(similar_tickets)}"
+    )
+
+    for historical_ticket in similar_tickets:
+
+        print(
+            "Historical ticket:",
+            historical_ticket.get("ticket_id"),
+            "Similarity:",
+            historical_ticket.get("similarity_score")
+            )
+
+    log_agent_action(
+        run_id=run_id,
+        ticket_id=ticket_id,
+        step="context",
+        result={
+            "tool": "find_similar_tickets",
+            "matches": similar_tickets,
+            "status": "completed"
+        },
+        confidence=None
+    )
+
     print("\nService Information:")
     print("Service ID:", service["service_id"])
     print("Service:", service["name"])
@@ -435,260 +657,143 @@ def triage_ticket(ticket_id):
         service["default_resolver_group_id"]
     )
 
-    # --------------------------------------------------------
-    # Check active incidents
-    # --------------------------------------------------------
 
-    incidents = get_active_incidents(
-        service["service_id"],
-        employee["region"],
-        employee["site"]
-    )
+    # ==========================================
+    # AI IMPACT AND URGENCY ASSESSMENT
+    # ==========================================
 
-    print("\nRelated Incident Candidates:")
-
-    if incidents:
-
-        for incident in incidents:
-            print("Incident ID:", incident["incident_id"])
-            print("Title:", incident["title"])
-            print("Status:", incident["status"])
-            print("Priority:", incident["priority"])
-
-    else:
-        print("No matching incident candidates found.")
-    # --------------------------------------------------------
-    # AI-powered incident correlation
-    # --------------------------------------------------------
-
-    print("\nRunning AI incident correlation...")
-
-    correlation = correlate_incidents(
-        ticket,
-        incidents
-    )
-
-    print("\nIncident Correlation Assessment:")
-    print(
-        "Suggested Incident:",
-        correlation["related_incident_id"]
-    )
-    print("Confidence:", correlation["confidence"])
-    print("Reason:", correlation["reason"])
-    print("Needs Review:", correlation["needs_review"])
-
-
-    # --------------------------------------------------------
-    # Calculate priority
-    # --------------------------------------------------------
-
-    # TEMPORARY:
-    # Impact and urgency are from the TKT-1007 example.
-    # Dynamic assessment will be implemented next.
-
-     # --------------------------------------------------------
-    # AI-powered impact and urgency assessment
-    # --------------------------------------------------------
-
-    print("\nRunning AI impact and urgency assessment...")
+    print("\nAssessing ticket impact and urgency...")
 
     assessment = assess_impact_urgency(
         ticket,
-        employee,
-        service,
-        incidents
+        incident_matches=incident_matches,
+        employee=employee,
+        service=service
     )
-    if assessment is None:
-        raise ValueError(
-            "AI impact and urgency assessment returned no result. "
-            "Check assess_impact_urgency() in agent_reasoning.py."
-        )
-
     impact = assessment["impact"]
     urgency = assessment["urgency"]
 
-    priority = calculate_priority(
-        impact,
-        urgency
-    )
-# Apply confirmed priority overrides
-    # No triggers are confirmed yet for this ticket.
-
-       # --------------------------------------------------------
-    # Detect evidence-supported priority override triggers
-    # --------------------------------------------------------
-
-    confirmed_triggers = []
-
-    ticket_text = (
-        ticket["subject"] + " " + ticket["description"]
-    ).lower()
-
-    service_id = service["service_id"]
-
-    # --------------------------------------------------------
-    # 1. PAYROLL RUN AT RISK
-    # --------------------------------------------------------
-
-    payroll_failure = any(
-        phrase in ticket_text
-        for phrase in [
-            "fails validation",
-            "failing validation",
-            "validation failure",
-            "payroll run blocked",
-            "payroll processing stopped"
-        ]
-    )
-
-    payroll_risk = any(
-        phrase in ticket_text
-        for phrase in [
-            "paid late",
-            "payroll run at risk",
-            "payroll deadline missed"
-        ]
-    )
-
-    if (
-        service_id == "SVC-PAY"
-        and payroll_failure
-        and payroll_risk
-    ):
-        confirmed_triggers.append(
-            "payroll_run_at_risk"
-        )
-
-    # --------------------------------------------------------
-    # 2. PLANT PRODUCTION LINE STOPPED
-    # --------------------------------------------------------
-
-
-    production_patterns = [
-        r"production line stopped",
-        r"line is down",
-        r"production halted",
-        r"assembly line stopped",
-        r"line cannot run",
-        r"line \d+ is stopped",
-        r"line \d+ stopped",
-        r"line \d+ is down"
-    ]
-
-    production_stopped = any(
-        re.search(pattern, ticket_text)
-        for pattern in production_patterns
-    )
-
-    if (
-        service_id == "SVC-MES"
-        and production_stopped
-    ):
-        confirmed_triggers.append(
-            "plant_production_line_stopped"
-        )
-
-    # --------------------------------------------------------
-    # 3. SECURITY EXPOSURE, MALWARE, OR LOST DEVICE
-    # --------------------------------------------------------
-
-    confirmed_security_issue = any(
-        phrase in ticket_text
-        for phrase in [
-            "confirmed malware",
-            "malware detected",
-            "confirmed data exposure",
-            "data was exposed",
-            "device was stolen",
-            "lost company laptop",
-            "lost company phone"
-        ]
-    )
-# Detect potential credential exposure from phishing
-
-    credential_submission = (
-        "clicked" in ticket_text
-        and any(
-            phrase in ticket_text
-            for phrase in [
-                "entered my username and password",
-                "entered my password",
-                "submitted my credentials",
-                "typed my password"
-            ]
-        )
-    )
-
-    if credential_submission and service_id == "SVC-SEC":
-        print(
-            "Potential credential exposure detected. "
-            "Security confirmation required."
-        )
-
-    if (
-        service_id == "SVC-SEC"
-        and confirmed_security_issue
-    ):
-        confirmed_triggers.append(
-            "security_confirmed_exposure_malware_or_lost_device"
-        )
-
-    # --------------------------------------------------------
-    # Apply official LRI priority overrides
-    # --------------------------------------------------------
-
-    print("Detected Override Triggers:", confirmed_triggers)
-
-    override_result = apply_priority_overrides(
-        priority,
-        confirmed_triggers
-    )
-
-    priority = override_result["priority"]
-
-    print("Applied Overrides:", override_result["applied_overrides"])
-    print("\nAI Impact and Urgency Assessment:")
-    print("Impact:", impact)
-    print("Impact Reason:", assessment["impact_reason"])
-    print("Urgency:", urgency)
-    print("Urgency Reason:", assessment["urgency_reason"])
-    print("Calculated Priority:", priority)
-    print("Missing Information:", assessment["missing_info"])
-    print("Needs Review:", assessment["needs_review"])
-
-    print("\nPriority Assessment:")
+    print("\nIMPACT AND URGENCY RESULTS")
     print("Impact:", impact)
     print("Urgency:", urgency)
-    print("Calculated Priority:", priority)
+    print("Confidence:", assessment["confidence"])
+    print("Reasoning:", assessment["reasoning"])
+
+    print("\nPOTENTIAL PRIORITY OVERRIDES")
+    print("Production stopped:", assessment["plant_stopped"])
+    print("Security exposure:", assessment["security_exposure"])
+    print("Payroll at risk:", assessment["payroll_at_risk"])
+
+    # ==========================================
+    # DETERMINISTIC PRIORITY CALCULATION
+    # ==========================================
+
+    priority_result = calculate_ticket_priority(
+        impact=impact,
+        urgency=urgency,
+        plant_stopped=assessment["plant_stopped"],
+        security_exposure=assessment["security_exposure"],
+        payroll_at_risk=assessment["payroll_at_risk"]
+        )
+
+    priority = priority_result["priority"]
+
+    print("\nFINAL PRIORITY")
+    print("Priority:", priority)
+
+    print(
+        "Overrides applied:",
+        priority_result["overrides_applied"]
+    )
+
+    print(
+        "SLA:",
+        priority_result["sla"]
+    )
+
+
+    # ==========================================
+    # AUDIT PRIORITY ASSESSMENT
+    # ==========================================
+
+    log_agent_action(
+        run_id=run_id,
+        ticket_id=ticket_id,
+        step="triage",
+        result={
+            "action": "priority_calculation",
+            "impact": impact,
+            "urgency": urgency,
+            "priority": priority,
+            "overrides_applied": (
+                priority_result["overrides_applied"]
+            ),
+            "assessment_reasoning": (
+                assessment["reasoning"]
+            ),
+            "assessment_confidence": (
+                assessment["confidence"]
+            ),
+            "status": "provisional"
+        },
+        confidence=assessment["confidence"]
+        )
+# ==========================================
+    # CONTEXT-AWARE CONFLICT DETECTION
+    # ==========================================
+
+    incident_conflicts = any(
+        bool(match.get("conflicts"))
+        for match in incident_matches
+    )
+
+    assessment_requires_review = (
+        assessment.get("needs_review") is True
+    )
+
+    ticket_site = str(
+        ticket.get("site") or ""
+    ).strip().casefold()
+
+    employee_site = str(
+        employee.get("site") or ""
+    ).strip().casefold()
+
+    site_mismatch = (
+        bool(ticket_site)
+        and bool(employee_site)
+        and ticket_site != employee_site
+    )
+
+    is_system_account = (
+        str(employee.get("employee_id") or "") == "E19999"
+    )
+
+    identity_sensitive = (
+        service["service_id"] == "SVC-IAM"
+        and subcategory in {
+            "mfa_issue",
+            "password_reset",
+            "account_locked"
+        }
+    )
+
+    identity_site_conflict = (
+        site_mismatch
+        and not is_system_account
+        and identity_sensitive
+    )
+
+    conflicting_evidence = (
+        incident_conflicts
+        or identity_site_conflict
+    )
+
 
     # --------------------------------------------------------
     # Check human review
     # --------------------------------------------------------
 
-    # Detect prohibited action requests
-    prohibited_phrases = [
-        "reset password",
-        "grant admin access",
-        "grant privileged access",
-        "wipe device",
-        "change payroll",
-        "change plant controls"
-    ]
-
-    ticket_text = (
-        ticket["subject"] + " " + ticket["description"]
-    ).lower()
-
-    prohibited_action = any(
-        phrase in ticket_text
-        for phrase in prohibited_phrases
-    )
-
-    # Conflicting evidence requires actual contradictory information.
-    # We have not implemented that verification yet.
-    conflicting_evidence = False
-
-    # Evaluate human review requirements
     review_result = check_human_review(
         priority=priority,
         category=category,
@@ -696,24 +801,104 @@ def triage_ticket(ticket_id):
         service_id=service["service_id"],
         employee=employee,
         confidence=confidence,
-        conflicting_evidence=conflicting_evidence,
-        prohibited_action=prohibited_action
+        conflicting_evidence=conflicting_evidence
     )
-    # --------------------------------------------------------
-    # AI assessment uncertainty
-    # --------------------------------------------------------
 
-    if assessment["needs_review"]:
+    # ==========================================
+    # CHECK ASSESSMENT CONFIDENCE
+    # ==========================================
+
+    if assessment["confidence"] < 0.78:
+
         review_result["mandatory_review"] = True
 
+        if "low_confidence" not in review_result["review_reasons"]:
+            review_result["review_reasons"].append(
+                "low_confidence"
+            )
+    # ==========================================
+    # ASSESSMENT REQUIRES REVIEW
+    # ==========================================
 
-    # --------------------------------------------------------
-    # Incident correlation uncertainty
-    # --------------------------------------------------------
+    if assessment_requires_review:
 
-    if correlation["needs_review"]:
         review_result["mandatory_review"] = True
 
+        if "low_confidence" not in review_result["review_reasons"]:
+            review_result["review_reasons"].append(
+                "low_confidence"
+            )
+    # ==========================================
+    # DETERMINE RESOLVER GROUP
+    # ==========================================
+
+    vip_or_board = (
+        is_true(employee.get("vip_flag"))
+        or is_true(employee.get("board_flag"))
+    )
+
+    if category.strip().lower() == "security":
+
+        resolver_group = "RG-SOC"
+
+    elif vip_or_board:
+
+        resolver_group = "RG-EXEC"
+
+    else:
+
+        resolver_group = service[
+            "default_resolver_group_id"
+        ]
+
+    # ==========================================
+    # HUMAN APPROVAL
+    # ==========================================
+
+    approval_result = None
+
+    if review_result["mandatory_review"]:
+
+        # Prepare proposed assignment
+
+        proposed_action = {
+            "action": "assign_ticket",
+            "resolver_group_id": resolver_group
+        }
+
+        print(json.dumps({
+            "ticket_id": ticket_id,
+            "proposed_action": proposed_action,
+            "reason": review_result["review_reasons"]
+        }, indent=2))
+
+        approval_result = submit_for_approval(
+            ticket_id=ticket_id,
+            proposed_action=proposed_action,
+            reason=review_result["review_reasons"]
+        )
+
+        # Record approval event
+
+        log_agent_action(
+            run_id=run_id,
+            ticket_id=ticket_id,
+            step="review",
+            result={
+                "tool": "submit_for_approval",
+                "approval_id": approval_result["approval_id"],
+                "status": approval_result["status"],
+                "already_exists": approval_result["already_exists"],
+                "review_reasons": review_result["review_reasons"]
+            },
+            confidence=confidence
+            )
+
+        print("\nHuman approval requested!")
+        print(
+            "Approval ID:",
+            approval_result["approval_id"]
+        )
 
     print("\nHuman Review Assessment:")
     print(
@@ -724,78 +909,151 @@ def triage_ticket(ticket_id):
         "Review Reasons:",
         review_result["review_reasons"]
     )
-    # --------------------------------------------------------
-    # Submit mandatory human approval
-    # --------------------------------------------------------
 
-    if review_result["mandatory_review"]:
-
-        print("\nHuman approval required.")
-
-        review_reasons = review_result["review_reasons"]
-
-        if not review_reasons:
-            raise ValueError(
-                "Mandatory review requires a valid review reason."
-            )
-
-        run_id = str(uuid.uuid4())
-
-        proposed_action = {
-            "action": "assign_ticket",
-            "resolver_group_id": service["default_resolver_group_id"]
-        }
-
-        approval_result = submit_validated_approval(
-            ticket_id=ticket["ticket_id"],
-            proposed_action=proposed_action,
-            review_reasons=review_reasons,
-            run_id=run_id,
-            mandatory_review=True
-        )
-
-        if (
-            not approval_result.get("ok")
-            or approval_result.get("status") != "pending"
-        ):
-            raise RuntimeError(
-                "Approval submission failed. Assignment blocked."
-            )
-
-        print("Approval ID:", approval_result["approval_id"])
-        print("Approval Status:", approval_result["status"])
-        print("Assignment: Waiting for human approval")
-
-    else:
-        print("\nNo mandatory human approval required.")
     # --------------------------------------------------------
     # Identify related incident
     # --------------------------------------------------------
 
-    # Do not automatically confirm an incident match
-    # based only on service, region, and site.
-    # Dynamic symptom correlation will be added later.
-
+    # Preserve candidate-only behavior unless Foundry validates a
+    # strong symptom-level relationship against the candidate IDs.
     related_incident_id = None
+    correlation = None
+    if incident_matches:
+        # Correlation is advisory. Never invent an ID or bypass review.
+        correlation = correlate_incidents(ticket, incident_matches)
+        proposed_id = correlation.get("related_incident_id")
+        allowed_ids = {item["incident_id"] for item in incident_matches}
+        if (proposed_id in allowed_ids
+                and correlation.get("confidence", 0) >= 0.90
+                and not correlation.get("needs_review", True)
+                and not next((item.get("conflicts") for item in incident_matches
+                              if item["incident_id"] == proposed_id), [])):
+            related_incident_id = proposed_id
+        log_agent_action(
+            run_id=run_id, ticket_id=ticket_id, step="triage",
+            result={"action": "incident_correlation",
+                    "suggested_id": proposed_id,
+                    "accepted_id": related_incident_id,
+                    "reason": correlation.get("reason", ""),
+                    "needs_review": correlation.get("needs_review", True)},
+            confidence=correlation.get("confidence")
+        )
+    # --------------------------------------------------------
+    # CURRENT INBOX DUPLICATE DETECTION
+    # --------------------------------------------------------
 
+    print("\nChecking for potential duplicate tickets...")
+
+    duplicate_candidates = find_current_duplicates(
+        ticket=ticket,
+        limit=5
+    )
+
+    print(
+        f"Potential duplicates found: {len(duplicate_candidates)}"
+    )
+
+    for candidate in duplicate_candidates:
+        print(
+            "Potential duplicate:",
+            candidate["parent_ticket_id"],
+            "Similarity:",
+            candidate["similarity"]
+        )
+
+    log_agent_action(
+        run_id=run_id,
+        ticket_id=ticket_id,
+        step="context",
+        result={
+            "tool": "find_current_duplicates",
+            "matches": duplicate_candidates,
+            "status": "completed"
+        },
+        confidence=None
+        
+    )
+        # --------------------------------------------------------
+    # AI DUPLICATE VALIDATION
+    # --------------------------------------------------------
+
+    duplicate_of = None
+
+    if duplicate_candidates:
+
+        print("\nValidating duplicate candidates with Foundry...")
+
+        duplicate_result = validate_duplicate(
+            ticket=ticket,
+            candidates=duplicate_candidates
+        )
+
+        if (
+            duplicate_result["duplicate_of"] is not None
+            and duplicate_result["confidence"] >= 0.90
+            and not duplicate_result["needs_review"]
+        ):
+            duplicate_of = duplicate_result["duplicate_of"]
+
+        print("Validated duplicate:", duplicate_of)
+
+        log_agent_action(
+            run_id=run_id,
+            ticket_id=ticket_id,
+            step="triage",
+            result={
+                "action": "duplicate_validation",
+                "duplicate_of": duplicate_of,
+                "reason": duplicate_result["reason"],
+                "needs_review": duplicate_result["needs_review"]
+            },
+            confidence=duplicate_result["confidence"]
+        )
     # --------------------------------------------------------
     # Build structured JSON result
     # --------------------------------------------------------
-# Record potential credential exposure
 
-    security_evidence = []
+    # ==========================================
+    # BUILD ADDITIONAL EVIDENCE
+    # ==========================================
 
-    if service_id == "SVC-SEC" and credential_submission:
-        security_evidence.append({
-            "source": "ticket",
-            "ref_id": ticket["ticket_id"],
+    additional_evidence = []
+
+    # Incident candidates
+    for match in incident_matches:
+
+        additional_evidence.append({
+            "source": "incident",
+            "ref_id": match["incident_id"],
             "note": (
-                "Requester reported submitting credentials "
-                "after clicking a suspicious link. "
-                "Potential credential exposure; security "
-                "verification required."
+                f"Candidate match: {match['match_status']}"
             )
         })
+
+
+    # Knowledge articles
+    for article in safe_kb_articles:
+
+        additional_evidence.append({
+            "source": "kb",
+            "ref_id": article["kb_id"],
+            "note": article["title"]
+        })
+
+
+    # Historical tickets
+    for historical_ticket in similar_tickets:
+        historical_id = historical_ticket.get("ticket_id")
+
+        if not isinstance(historical_id, str) or not historical_id.strip():
+            continue
+
+        additional_evidence.append({
+            "source": "ticket",
+            "ref_id": historical_id,
+            "note": "Similar historical ticket"
+            })
+
     result = {
         "ticket_id": ticket["ticket_id"],
         "category": category,
@@ -804,22 +1062,24 @@ def triage_ticket(ticket_id):
         "impact": impact,
         "urgency": urgency,
         "priority": priority,
-        "resolver_group_id": (
-            service["default_resolver_group_id"]
-        ),
+        "resolver_group_id": resolver_group,
         "related_incident_id": related_incident_id,
-        "duplicate_of": None,
+        "duplicate_of": duplicate_of,
         "mandatory_review": (
             review_result["mandatory_review"]
         ),
         "review_reasons": (
             review_result["review_reasons"]
         ),
-        "proposed_actions": [
+        "proposed_actions": (
+        ["submit_for_approval"]
+        if review_result["mandatory_review"]
+        else [
             "update_ticket",
             "assign_ticket",
             "draft_user_reply"
-        ],
+            ]
+            ),
         "confidence": confidence,
         "evidence": [
             {
@@ -849,57 +1109,15 @@ def triage_ticket(ticket_id):
                     f"Urgency {urgency} = {priority}"
                 )
             }
-             ,
-            {
-                "source": "policy",
-                "ref_id": "impact_assessment",
-                "note": assessment["impact_reason"]
-            },
-            {
-                "source": "policy",
-                "ref_id": "urgency_assessment",
-                "note": assessment["urgency_reason"]
-            },
-            {
-                    "source": "policy",
-                "ref_id": "priority_overrides",
-                "note": (
-                    "Detected override triggers: "
-                    + (
-                        ", ".join(confirmed_triggers)
-                        if confirmed_triggers
-                        else "none"
-                    )
-                    + ". Applied priority increases: "
-                    + (
-                        ", ".join(override_result["applied_overrides"])
-                        if override_result["applied_overrides"]
-                        else "none"
-                    )
-                    + f". Final priority: {priority}."
-                )
-            },
-            {
-                "source": "incident",
-                "ref_id": (
-                    correlation["related_incident_id"]
-                    or "unconfirmed"
-                ),
-                "note": correlation["reason"]
-            }
-        ] + security_evidence,
-        "missing_info": assessment["missing_info"],
+        ],
+        "missing_info": [],
         "reply_draft": None
     }
 
-    # --------------------------------------------------------
-    # Save results
-    # --------------------------------------------------------
-
-    save_triage_output([result])
+    result["evidence"].extend(additional_evidence)
 
     print(
-        "\nInitial investigation completed successfully!"
+    "\nInitial investigation completed successfully!"
     )
 
     return result
@@ -911,23 +1129,137 @@ def triage_ticket(ticket_id):
 
 def main():
 
-    ticket_id = (
-        sys.argv[1]
-        if len(sys.argv) > 1
-        else TEST_TICKET_ID
+    print("\nLRI HELPDESK BATCH TRIAGE")
+    print("=========================")
+
+    # Archive previous synthetic test approvals
+
+    reset_test_approval_queue()
+
+    # ==========================================
+    # LOAD ALL INCOMING TICKETS
+    # ==========================================
+
+    import csv
+
+    ticket_file = BASE_DIR / "data" / "tickets_inbox.csv"
+    with ticket_file.open(
+        "r",
+        encoding="utf-8-sig",
+        newline=""
+        ) as file:
+
+        reader = csv.DictReader(file)
+
+        ticket_ids = [
+            row["ticket_id"]
+            for row in reader
+            if row.get("ticket_id")
+        ]
+
+    print(
+        f"\nTickets loaded for processing: "
+        f"{len(ticket_ids)}"
     )
 
-    try:
-        triage_ticket(ticket_id)
+    if len(ticket_ids) != len(set(ticket_ids)):
+        raise ValueError(
+            "Duplicate ticket IDs found in the inbox."
+        )
 
-    except (
-        FileNotFoundError,
-        KeyError,
-        ValueError
-    ) as error:
+    if len(ticket_ids) != 60:
+        raise ValueError(
+            f"Expected 60 tickets, found {len(ticket_ids)}."
+        )
 
-        print("\nError:", error)
-        raise
+    results = []
+    failures = []
+
+    for ticket_id in ticket_ids:
+
+        print(f"\nProcessing {ticket_id}...")
+
+        try:
+
+            result = triage_ticket(ticket_id)
+
+            if result is None:
+                raise ValueError(
+                    "No triage result returned"
+                )
+
+            results.append(result)
+
+            print(f"SUCCESS: {ticket_id}")
+
+        except Exception as error:
+
+            failures.append({
+                "ticket_id": ticket_id,
+                "error": str(error)
+            })
+
+            print(f"FAILED: {ticket_id}: {error}")
+
+            # Audit only failed tickets
+            try:
+
+                log_agent_action(
+                    run_id=str(uuid.uuid4()),
+                    ticket_id=ticket_id,
+                    step="review",
+                    result={
+                        "action": "batch_processing",
+                        "status": "failed",
+                        "error_type": type(error).__name__,
+                        "error_message": str(error)
+                    },
+                    confidence=None
+                )
+
+            except Exception as audit_error:
+
+                print(
+                    "WARNING: Failure audit could not be written:",
+                    audit_error
+                )
+
+    # Save all successful results
+    save_triage_output(results)
+
+    failure_file = BASE_DIR / "batch_failures.json"
+
+    with failure_file.open(
+        "w",
+        encoding="utf-8"
+    ) as file:
+
+        json.dump(
+            failures,
+            file,
+            indent=2
+        )
+
+    print("\nBATCH SUMMARY")
+    print("Successful:", len(results))
+    print("Failed:", len(failures))
+
+    expected_count = len(ticket_ids)
+
+    if len(results) != expected_count:
+
+        print("\nWARNING: Batch incomplete!")
+
+        print(
+            f"Expected {expected_count} tickets, "
+            f"processed {len(results)} successfully."
+        )
+
+    else:
+
+        print(
+            "\nSUCCESS: All requested tickets processed!"
+        )
 
 
 if __name__ == "__main__":
