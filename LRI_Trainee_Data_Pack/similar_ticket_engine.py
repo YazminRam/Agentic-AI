@@ -122,3 +122,100 @@ def find_similar_tickets(
     )
 
     return matches[:limit]
+
+def find_current_duplicates(ticket, limit=5):
+    """
+    Find earlier tickets from the same requester
+    that may describe the same issue.
+
+    Returns candidates, not confirmed duplicates.
+    """
+
+    import csv
+    from pathlib import Path
+
+    inbox_file = (
+        Path(__file__).resolve().parent
+        / "data"
+        / "tickets_inbox.csv"
+    )
+
+    with open(
+        inbox_file,
+        newline="",
+        encoding="utf-8"
+    ) as file:
+        tickets = list(csv.DictReader(file))
+
+    current_text = (
+        ticket.get("subject", "") + " " +
+        ticket.get("description", "")
+    )
+
+    current_words = normalize_text(current_text)
+    candidates = []
+
+    for other in tickets:
+
+        if other["ticket_id"] == ticket["ticket_id"]:
+            continue
+
+        if other["created_utc"] >= ticket["created_utc"]:
+            continue
+
+        if other["requester_id"] != ticket["requester_id"]:
+            continue
+
+        other_text = (
+            other.get("subject", "") + " " +
+            other.get("description", "")
+        )
+
+        other_words = normalize_text(other_text)
+
+        shared = current_words & other_words
+        union = current_words | other_words
+
+        similarity = (
+            len(shared) / len(union)
+            if union else 0
+        )
+
+        # Allow slightly lower similarity for explicit follow-ups.
+        current_text_lower = current_text.lower()
+
+        follow_up_phrases = (
+            "follow up",
+            "follow-up",
+            "same as",
+            "still happening",
+            "called again",
+            "reported earlier",
+        )
+
+        is_follow_up = any(
+            phrase in current_text_lower
+            for phrase in follow_up_phrases
+        )
+
+        threshold = 0.10 if is_follow_up else 0.15
+
+        if similarity < threshold:
+            continue
+
+        candidates.append({
+    "parent_ticket_id": other["ticket_id"],
+    "similarity": round(similarity, 3),
+    "shared_terms": sorted(shared),
+    "subject": other.get("subject", ""),
+    "description": other.get("description", ""),
+    "requester_id": other.get("requester_id", ""),
+    "site": other.get("site", "")
+})
+
+    candidates.sort(
+        key=lambda item: item["similarity"],
+        reverse=True
+    )
+
+    return candidates[:limit]

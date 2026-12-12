@@ -272,6 +272,78 @@ def classify_ticket(ticket):
     - Confidence must be between 0 and 1.
     - Return only valid JSON.
     - Do not include Markdown formatting.
+    
+    CLASSIFICATION DECISION GUIDANCE:
+
+    1. DISTINGUISH APPLICATION FROM HARDWARE
+
+    When a ticket involves a named application,
+    collaboration platform, or integrated room system,
+    identify the actual failing component.
+
+    Do not classify an issue as Hardware solely
+    because a display, screen, or device is mentioned.
+
+    If the failure occurs within a collaboration
+    application or room-system integration, consider
+    Application unless physical hardware failure
+    is supported by evidence.
+
+    2. DISTINGUISH ACCESS REQUESTS FROM APPLICATION FAILURES
+
+    Access:
+    The employee explicitly requests new permissions,
+    a new role, or additional access.
+
+    Application:
+    The employee reports that an existing business
+    workflow fails because of an application error,
+    including authorization or role-assignment errors.
+
+    Do not assume that every "access denied" or
+    "role not assigned" message is a new access request.
+
+    If the evidence does not establish whether
+    access was previously authorized, acknowledge
+    that uncertainty.
+
+    Never recommend granting permissions without
+    the required authorization.
+
+    3. DISTINGUISH SERVICE REQUESTS FROM INCIDENTS
+
+    Service Request:
+    The employee requests information, instructions,
+    setup assistance, or a routine service.
+
+    Application or Hardware Incident:
+    An existing application, device, or service
+    is malfunctioning.
+
+    A question about how to use an application
+    is not automatically an application incident.
+
+    4. HANDLE INSUFFICIENT INFORMATION
+
+    If the ticket lacks enough information
+    to identify the affected service:
+
+    - Do not invent details.
+    - Return service_id as null when appropriate.
+    - Lower classification confidence.
+    - Identify missing information.
+    - Allow the established clarification or
+    human-review workflow to handle uncertainty.
+
+    5. VERIFY THE FINAL CLASSIFICATION
+
+    Before returning JSON:
+
+    - Does the category describe the actual problem?
+    - Does the subcategory match the category?
+    - Is the selected service supported by evidence?
+    - Am I confusing a symptom with the root cause?
+    - Is the classification supported by the ticket?
 
     SERVICE SELECTION RULES:
 
@@ -433,6 +505,114 @@ Required JSON structure:
     # Do not automatically accept uncertain correlations.
     if incident_id is not None and confidence < 0.90:
         result["related_incident_id"] = None
+        result["needs_review"] = True
+
+    return result
+
+
+def validate_duplicate(ticket, candidates):
+    """
+    Use Microsoft Foundry to determine whether a ticket
+    is a follow-up or duplicate of an earlier ticket.
+
+    Returns a parent ticket ID only when the evidence
+    strongly supports the relationship.
+    """
+
+    if not candidates:
+        return {
+            "duplicate_of": None,
+            "confidence": 1.0,
+            "reason": "No duplicate candidates found.",
+            "needs_review": False
+        }
+
+    prompt = f"""
+You are an IT helpdesk duplicate ticket analyst for LRI.
+
+Determine whether the current ticket is a duplicate
+or follow-up of an earlier ticket.
+
+Current Ticket:
+{json.dumps(ticket, indent=2)}
+
+Candidate Tickets:
+{json.dumps(candidates, indent=2)}
+
+Rules:
+- Compare the underlying issue, not just shared words.
+- Same requester alone does not prove duplication.
+- Follow-up messages about the same issue are duplicates.
+- Different devices, locations, or symptoms may indicate
+  unrelated incidents.
+- Automated monitoring alerts must not be grouped solely
+  because they share a monitoring requester.
+- Select only a parent_ticket_id from the candidates.
+- If evidence is insufficient, return null.
+- Return only valid JSON.
+
+Required JSON:
+{{
+    "duplicate_of": null,
+    "confidence": 0.0,
+    "reason": "Explain the evidence.",
+    "needs_review": true
+}}
+"""
+
+    if not MODEL_DEPLOYMENT:
+        raise ValueError(
+            "FOUNDRY_MODEL_DEPLOYMENT is not configured"
+        )
+
+    with (
+        AzureCliCredential() as credential,
+        create_project_client(credential) as project
+    ):
+        with get_model_client(project) as client:
+            response = client.responses.create(
+                model=MODEL_DEPLOYMENT,
+                input=prompt
+            )
+
+    result = json.loads(response.output_text)
+
+    if not isinstance(result, dict):
+        raise ValueError("Invalid duplicate validation response")
+
+    valid_ids = {
+        candidate["parent_ticket_id"]
+        for candidate in candidates
+    }
+
+    duplicate_id = result.get("duplicate_of")
+
+    if duplicate_id is not None and duplicate_id not in valid_ids:
+        raise ValueError("AI returned an unknown parent ticket ID")
+
+    confidence = result.get("confidence")
+
+    if (
+        isinstance(confidence, bool)
+        or not isinstance(confidence, (int, float))
+        or not 0 <= confidence <= 1
+    ):
+        raise ValueError("Invalid duplicate confidence")
+
+    if not isinstance(result.get("reason"), str):
+        raise ValueError("Missing duplicate reasoning")
+
+    if type(result.get("needs_review")) is not bool:
+        raise ValueError("Invalid duplicate needs_review value")
+
+    if (
+        duplicate_id is not None
+        and (
+            confidence < 0.90
+            or result["needs_review"]
+        )
+    ):
+        result["duplicate_of"] = None
         result["needs_review"] = True
 
     return result
