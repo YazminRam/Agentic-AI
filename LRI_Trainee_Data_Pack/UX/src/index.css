@@ -240,3 +240,41 @@ main { max-width: 100rem; margin-inline: auto; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+/* TICKET TABLE SCROLLBAR */
+
+.activity-table-wrap {
+  height: 420px;
+  overflow-y: auto;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #7960C6 #F0EFF8;
+}
+
+/* Keep table headers visible on larger screens */
+@media (min-width: 641px) {
+  .activity thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+}
+
+/* Preserve the mobile ticket-card layout */
+@media (max-width: 640px) {
+  .activity-table-wrap {
+    height: 360px;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  .activity {
+    width: 100%;
+    white-space: normal;
+  }
+
+  .activity tbody tr {
+    width: 100%;
+    box-sizing: border-box;
+  }
+}
