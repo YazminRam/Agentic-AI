@@ -16,7 +16,7 @@ import json
 from pathlib import Path
 import uuid
 
-from agent_reasoning import classify_ticket, correlate_incidents
+from agent_reasoning import classify_ticket, correlate_incidents, validate_duplicate
 from agent_tools import (get_employee_context,
                         log_agent_action,
                         submit_for_approval,
@@ -25,7 +25,7 @@ from impact_urgency import assess_impact_urgency
 from priority_engine import calculate_ticket_priority
 from incident_engine import find_related_incidents
 from knowledge_engine import search_knowledge_base
-from similar_ticket_engine import find_similar_tickets
+from similar_ticket_engine import find_similar_tickets, find_current_duplicates
 
 
 # ============================================================
@@ -391,6 +391,85 @@ def handle_unknown_service(
 # STEP 8: AGENT ORCHESTRATION
 # ============================================================
 
+# ==========================================
+# RESOLVER GROUP SELECTION
+# ==========================================
+
+def determine_resolver_group(
+    category,
+    subcategory,
+    service,
+    employee
+):
+    vip_or_board = (
+        is_true(employee.get("vip_flag"))
+        or is_true(employee.get("board_flag"))
+    )
+
+    if category.strip().lower() == "security":
+        return "RG-SOC"
+
+    if vip_or_board:
+        return "RG-EXEC"
+
+    if (
+        category.strip().lower() == "service request"
+        and subcategory.strip().lower() == "how_to"
+    ):
+        return "RG-SD-L1"
+
+    return service["default_resolver_group_id"]
+
+# ==========================================
+# EVIDENCE CONFLICT DETECTION
+# ==========================================
+
+def detect_conflicting_evidence(
+        ticket,
+        employee,
+        service,
+        subcategory,
+        incident_matches=None
+    ):
+        ticket_site = str(
+            ticket.get("site") or ""
+        ).strip().casefold()
+
+        employee_site = str(
+            employee.get("site") or ""
+        ).strip().casefold()
+
+        site_mismatch = (
+            bool(ticket_site)
+            and bool(employee_site)
+            and ticket_site != employee_site
+        )
+
+        is_system_account = (
+            str(employee.get("employee_id") or "")
+            == "E19999"
+        )
+
+        identity_sensitive = (
+            service.get("service_id") == "SVC-IAM"
+            and subcategory in {
+                "mfa_issue",
+                "password_reset",
+                "account_lockout"
+            }
+        )
+
+        identity_site_conflict = (
+            site_mismatch
+            and not is_system_account
+            and identity_sensitive
+        )
+
+        # Weak or rejected incident candidates do not
+        # establish conflicting ticket evidence.
+        return identity_site_conflict
+
+
 def triage_ticket(ticket_id):
 
     run_id = str(uuid.uuid4())
@@ -470,7 +549,11 @@ def triage_ticket(ticket_id):
     category = classification.category
     subcategory = classification.subcategory
     service_id = classification.service_id
-    confidence = classification.confidence
+    classification_confidence = classification.confidence
+
+    # Preserve the existing value until impact/urgency
+    # assessment has completed.
+    confidence = classification_confidence
 
     print("\nAI Classification:")
     print("Category:", category)
@@ -663,6 +746,15 @@ def triage_ticket(ticket_id):
         employee=employee,
         service=service
         )
+    assessment_confidence = assessment["confidence"]
+    confidence = round(
+        min(
+            classification_confidence,
+            assessment_confidence
+        ),
+        2
+    )
+
     impact = assessment["impact"]
     urgency = assessment["urgency"]
 
@@ -736,10 +828,11 @@ def triage_ticket(ticket_id):
     # CONTEXT-AWARE CONFLICT DETECTION
     # ==========================================
 
-    incident_conflicts = any(
-        bool(match.get("conflicts"))
-        for match in incident_matches
-    )
+    # Incident candidate mismatches are not automatically
+    # contradictions in the ticket's evidence.
+    # Preserve them for correlation validation instead.
+
+    incident_conflicts = False
 
     assessment_requires_review = (
         assessment.get("needs_review") is True
@@ -794,7 +887,7 @@ def triage_ticket(ticket_id):
         subcategory=subcategory,
         service_id=service["service_id"],
         employee=employee,
-        confidence=confidence,
+        confidence=classification_confidence,
         conflicting_evidence=conflicting_evidence
     )
 
@@ -829,24 +922,12 @@ def triage_ticket(ticket_id):
     # DETERMINE RESOLVER GROUP
     # ==========================================
 
-    vip_or_board = (
-        is_true(employee.get("vip_flag"))
-        or is_true(employee.get("board_flag"))
+    resolver_group = determine_resolver_group(
+        category=category,
+        subcategory=subcategory,
+        service=service,
+        employee=employee
     )
-
-    if category.strip().lower() == "security":
-
-        resolver_group = "RG-SOC"
-
-    elif vip_or_board:
-
-        resolver_group = "RG-EXEC"
-
-    else:
-
-        resolver_group = service[
-            "default_resolver_group_id"
-        ]
 
     # ==========================================
     # HUMAN APPROVAL
@@ -937,6 +1018,40 @@ def triage_ticket(ticket_id):
         )
 
     # --------------------------------------------------------
+    # CURRENT-INBOX DUPLICATE VALIDATION (ADVISORY)
+    # --------------------------------------------------------
+    duplicate_of = None
+    duplicate_candidates = find_current_duplicates(ticket=ticket, limit=5)
+    if duplicate_candidates:
+        duplicate_result = validate_duplicate(ticket, duplicate_candidates)
+        proposed_parent = duplicate_result.get("duplicate_of")
+        valid_parents = {c["parent_ticket_id"]: c for c in duplicate_candidates}
+        candidate = valid_parents.get(proposed_parent)
+        # Defense in depth: do not accept self-links, later/equal tickets,
+        # unsupported parent IDs, or unreviewed/low-confidence guesses.
+        parent_ticket = get_ticket(proposed_parent) if candidate else None
+        if (candidate is not None
+                and parent_ticket is not None
+                and proposed_parent != ticket_id
+                and parent_ticket["created_utc"] < ticket["created_utc"]
+                and parent_ticket["requester_id"] == ticket["requester_id"]
+                and duplicate_result.get("confidence", 0) >= 0.90
+                and duplicate_result.get("needs_review") is False):
+            duplicate_of = proposed_parent
+        log_agent_action(
+            run_id=run_id, ticket_id=ticket_id, step="triage",
+            result={
+                "action": "duplicate_validation",
+                "candidate_ids": list(valid_parents),
+                "proposed_parent": proposed_parent,
+                "accepted_parent": duplicate_of,
+                "reason": duplicate_result.get("reason", ""),
+                "needs_review": duplicate_result.get("needs_review", True),
+            },
+            confidence=duplicate_result.get("confidence"),
+        )
+
+    # --------------------------------------------------------
     # Build structured JSON result
     # --------------------------------------------------------
 
@@ -991,7 +1106,7 @@ def triage_ticket(ticket_id):
         "priority": priority,
         "resolver_group_id": resolver_group,
         "related_incident_id": related_incident_id,
-        "duplicate_of": None,
+        "duplicate_of": duplicate_of,
         "mandatory_review": (
             review_result["mandatory_review"]
         ),
