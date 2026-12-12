@@ -402,17 +402,21 @@
 }
 
 .activity-table-wrap {
+    height: 420px;
+    overflow-y: auto;
     overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #7960C6 #F0EFF8;
 }
 
-.activity-table {
+.activity {
     width: 100%;
     border-collapse: collapse;
     text-align: left;
     white-space: nowrap;
 }
 
-.activity-table th {
+.activity th {
     padding: 12px 10px;
     background: #F3F3FC;
     color: #69728A;
@@ -421,13 +425,13 @@
     letter-spacing: .4px;
 }
 
-.activity-table td {
+.activity td {
     padding: 14px 10px;
     border-bottom: 1px solid #EFEEF7;
     font-size: 10px;
 }
 
-.activity-table tbody tr:hover {
+.activity tbody tr:hover {
     background: #F9F8FF;
 }
 

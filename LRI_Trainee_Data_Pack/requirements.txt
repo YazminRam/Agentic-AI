@@ -3,3 +3,5 @@ azure-identity
 openai
 pytest
 jsonschema
+fastapi
+uvicorn
