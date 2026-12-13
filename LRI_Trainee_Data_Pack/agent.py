@@ -411,6 +411,15 @@ def determine_resolver_group(
 
     if vip_or_board:
         return "RG-EXEC"
+    
+    # Device onboarding and configuration requests
+    # require endpoint support rather than general how-to routing.
+    if (
+        category.strip().lower() == "service request"
+        and subcategory.strip().lower() == "how_to"
+        and service.get("service_id") == "SVC-MOBILE"
+    ):
+        return "RG-EUC"
 
     if (
         category.strip().lower() == "service request"

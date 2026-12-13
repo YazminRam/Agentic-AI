@@ -353,6 +353,64 @@ def classify_ticket(ticket):
     - Do not invent service IDs.
     - If the ticket is ambiguous, lower confidence.
     - If no service can be determined reliably, return service_id as null.
+    
+    ADDITIONAL CLASSIFICATION CALIBRATION:
+
+    1. ENDPOINT MALFUNCTION VS HOW-TO REQUEST
+
+    When an employee reports that an existing device,
+    desktop environment, or endpoint configuration
+    changed unexpectedly or stopped functioning,
+    consider Hardware or the appropriate endpoint
+    incident category.
+
+    Examples include:
+    - Desktop icons rearranged after an update.
+    - Wallpaper or display settings unexpectedly reset.
+    - Laptop peripherals malfunctioning.
+    - Existing device settings no longer working.
+
+    Do not classify an endpoint malfunction as
+    Service Request/how_to merely because the
+    employee asks IT to fix the problem.
+
+    A Service Request/how_to classification is
+    appropriate when the employee is requesting
+    instructions rather than reporting a malfunction.
+
+    Do not increase urgency merely because the
+    employee uses words such as URGENT or ASAP.
+
+    2. MFA FAILURE VS MFA SETUP REQUEST
+
+    When an employee cannot authenticate, approve
+    MFA prompts, or access an existing account,
+    consider Access/mfa_issue.
+
+    When the employee only requests instructions
+    for setting up an authenticator and no
+    authentication failure is reported, consider
+    Service Request if supported by the schema.
+
+    If the employee has a new phone but cannot
+    approve sign-in requests, treat the authentication
+    failure as the primary issue.
+
+    Do not recommend bypassing MFA, resetting
+    identity, or changing authentication factors
+    without required verification and authorization.
+
+    3. FINAL CLASSIFICATION CHECK
+
+    Before returning JSON, ask:
+
+    - Is the employee reporting a malfunction
+    or asking how to perform a task?
+    - Is an existing authentication workflow failing?
+    - Does the selected category describe the
+    actual problem rather than the user's wording?
+    - Is the subcategory valid under the output schema?
+    - Is the service ID supported by available evidence?
 
     REQUIRED OUTPUT:
 

@@ -1,4 +1,9 @@
 from agent import check_human_review
+from agent import (
+    determine_resolver_group,
+    detect_conflicting_evidence
+)
+
 
 
 EMPLOYEE = {
@@ -82,3 +87,81 @@ def test_identity_site_conflict():
     )
  
     assert site_mismatch and identity_sensitive
+
+def test_routine_how_to_routes_to_service_desk():
+
+    result = determine_resolver_group(
+        category="Service Request",
+        subcategory="how_to",
+        service={
+            "default_resolver_group_id": "RG-ERP"
+        },
+        employee={
+            "vip_flag": False,
+            "board_flag": False
+        }
+    )
+
+    assert result == "RG-SD-L1"
+
+
+def test_weak_incident_conflict_does_not_require_review():
+
+    result = detect_conflicting_evidence(
+        ticket={
+            "site": "Columbus HQ"
+        },
+        employee={
+            "employee_id": "E10031",
+            "site": "Columbus HQ"
+        },
+        service={
+            "service_id": "SVC-ERP"
+        },
+        subcategory="how_to",
+        incident_matches=[
+            {
+                "incident_id": "INC-9002",
+                "match_status": "weak_candidate",
+                "conflicts": ["Region mismatch"]
+            }
+        ]
+    )
+
+    assert result is False
+
+
+def test_mfa_site_conflict_requires_review():
+
+    result = detect_conflicting_evidence(
+        ticket={
+            "site": "Shanghai Plant 22"
+        },
+        employee={
+            "employee_id": "E10069",
+            "site": "Lyon Plant 7"
+        },
+        service={
+            "service_id": "SVC-IAM"
+        },
+        subcategory="mfa_issue"
+    )
+
+    assert result is True
+
+def test_mobile_device_setup_routes_to_euc():
+
+    result = determine_resolver_group(
+        category="Service Request",
+        subcategory="how_to",
+        service={
+            "service_id": "SVC-MOBILE",
+            "default_resolver_group_id": "RG-EUC"
+        },
+        employee={
+            "vip_flag": False,
+            "board_flag": False
+        }
+    )
+
+    assert result == "RG-EUC"
