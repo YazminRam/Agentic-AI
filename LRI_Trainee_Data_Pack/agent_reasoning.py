@@ -353,6 +353,64 @@ def classify_ticket(ticket):
     - Do not invent service IDs.
     - If the ticket is ambiguous, lower confidence.
     - If no service can be determined reliably, return service_id as null.
+    
+    ADDITIONAL CLASSIFICATION CALIBRATION:
+
+    1. ENDPOINT MALFUNCTION VS HOW-TO REQUEST
+
+    When an employee reports that an existing device,
+    desktop environment, or endpoint configuration
+    changed unexpectedly or stopped functioning,
+    consider Hardware or the appropriate endpoint
+    incident category.
+
+    Examples include:
+    - Desktop icons rearranged after an update.
+    - Wallpaper or display settings unexpectedly reset.
+    - Laptop peripherals malfunctioning.
+    - Existing device settings no longer working.
+
+    Do not classify an endpoint malfunction as
+    Service Request/how_to merely because the
+    employee asks IT to fix the problem.
+
+    A Service Request/how_to classification is
+    appropriate when the employee is requesting
+    instructions rather than reporting a malfunction.
+
+    Do not increase urgency merely because the
+    employee uses words such as URGENT or ASAP.
+
+    2. MFA FAILURE VS MFA SETUP REQUEST
+
+    When an employee cannot authenticate, approve
+    MFA prompts, or access an existing account,
+    consider Access/mfa_issue.
+
+    When the employee only requests instructions
+    for setting up an authenticator and no
+    authentication failure is reported, consider
+    Service Request if supported by the schema.
+
+    If the employee has a new phone but cannot
+    approve sign-in requests, treat the authentication
+    failure as the primary issue.
+
+    Do not recommend bypassing MFA, resetting
+    identity, or changing authentication factors
+    without required verification and authorization.
+
+    3. FINAL CLASSIFICATION CHECK
+
+    Before returning JSON, ask:
+
+    - Is the employee reporting a malfunction
+    or asking how to perform a task?
+    - Is an existing authentication workflow failing?
+    - Does the selected category describe the
+    actual problem rather than the user's wording?
+    - Is the subcategory valid under the output schema?
+    - Is the service ID supported by available evidence?
 
     REQUIRED OUTPUT:
 
@@ -418,49 +476,88 @@ def correlate_incidents(ticket, incidents):
 
     incident_context = [
         {
-        "incident_id": incident["incident_id"],
-        "title": incident.get("title", ""),
-        "status": incident.get("status", "unknown"),
-        "priority": incident.get("priority", "unknown"),
-        "match_status": incident.get("match_status"),
-        "evidence": incident.get("evidence", []),
-        "conflicts": incident.get("conflicts", [])
+            "incident_id": incident["incident_id"],
+            "title": incident.get("title", ""),
+            "description": incident.get("description", ""),
+            "status": incident.get("status", "unknown"),
+            "priority": incident.get("priority", "unknown"),
+            "region": incident.get("region"),
+            "started_utc": incident.get("started_utc"),
+            "affected_sites": incident.get("affected_sites", []),
+            "match_status": incident.get("match_status"),
+            "evidence": incident.get("evidence", []),
+            "conflicts": incident.get("conflicts", [])
         }
-    for incident in incidents
+        for incident in incidents
     ]
 
     prompt = f"""
-You are an IT incident correlation analyst for LRI.
+    You are an IT incident correlation analyst for LRI.
 
-Determine whether the ticket symptoms match an
-existing incident candidate.
+    Determine whether the ticket symptoms match an
+    existing incident candidate.
 
-Ticket:
-{json.dumps({
-    "subject": ticket["subject"],
-    "description": ticket["description"]
-}, indent=2)}
+    Ticket:
+    {json.dumps({
+        "subject": ticket["subject"],
+        "description": ticket["description"]
+    }, indent=2)}
 
-Incident Candidates:
-{json.dumps(incident_context, indent=2)}
+    Incident Candidates:
+    {json.dumps(incident_context, indent=2)}
 
-Rules:
-- Compare the actual symptoms.
-- Service and location matches alone are insufficient.
-- Do not invent incident relationships.
-- Select only an incident ID from the candidates.
-- If evidence is insufficient, return null.
-- A candidate's priority does not determine ticket priority.
-- Return only valid JSON.
+    Rules:
+    - Compare the actual symptoms.
+    - Service and location matches alone are insufficient.
+    - Do not invent incident relationships.
+    - Select only an incident ID from the candidates.
+    - If evidence is insufficient, return null.
+    - A candidate's priority does not determine ticket priority.
+    - Return only valid JSON.
+    
+    INCIDENT CORRELATION EVIDENCE RULES:
 
-Required JSON structure:
-{{
-    "related_incident_id": null,
-    "confidence": 0.0,
-    "reason": "Explain the evidence supporting the decision.",
-    "needs_review": true
-}}
-"""
+    1. Evaluate the incident's full description,
+    not only its title.
+
+    2. The incident description may identify
+    affected workflows omitted from the title.
+
+    3. Compare the ticket's actual symptoms with
+    the incident's documented symptoms.
+
+    4. Consider whether the ticket describes a
+    plausible manifestation of the incident's
+    documented degradation.
+
+    5. Verify service compatibility, geographic
+    coverage, incident status, and timing.
+
+    6. A GLOBAL incident may affect tickets from
+    multiple regions.
+
+    7. Do not reject an otherwise supported match
+    solely because the incident title is narrower
+    than its description.
+
+    8. Do not assume that all issues involving the
+    same application are related.
+
+    9. When the evidence is insufficient or
+    contradictory, return no incident link
+    and indicate that review is needed.
+
+    10. Only propose an incident ID that appears
+        in the provided candidate list.
+
+    Required JSON structure:
+    {{
+        "related_incident_id": null,
+        "confidence": 0.0,
+        "reason": "Explain the evidence supporting the decision.",
+        "needs_review": true
+    }}
+    """
 
     if not MODEL_DEPLOYMENT:
         raise ValueError("FOUNDRY_MODEL_DEPLOYMENT is not configured")
@@ -528,37 +625,37 @@ def validate_duplicate(ticket, candidates):
         }
 
     prompt = f"""
-You are an IT helpdesk duplicate ticket analyst for LRI.
+    You are an IT helpdesk duplicate ticket analyst for LRI.
 
-Determine whether the current ticket is a duplicate
-or follow-up of an earlier ticket.
+    Determine whether the current ticket is a duplicate
+    or follow-up of an earlier ticket.
 
-Current Ticket:
-{json.dumps(ticket, indent=2)}
+    Current Ticket:
+    {json.dumps(ticket, indent=2)}
 
-Candidate Tickets:
-{json.dumps(candidates, indent=2)}
+    Candidate Tickets:
+    {json.dumps(candidates, indent=2)}
 
-Rules:
-- Compare the underlying issue, not just shared words.
-- Same requester alone does not prove duplication.
-- Follow-up messages about the same issue are duplicates.
-- Different devices, locations, or symptoms may indicate
-  unrelated incidents.
-- Automated monitoring alerts must not be grouped solely
-  because they share a monitoring requester.
-- Select only a parent_ticket_id from the candidates.
-- If evidence is insufficient, return null.
-- Return only valid JSON.
+    Rules:
+    - Compare the underlying issue, not just shared words.
+    - Same requester alone does not prove duplication.
+    - Follow-up messages about the same issue are duplicates.
+    - Different devices, locations, or symptoms may indicate
+    unrelated incidents.
+    - Automated monitoring alerts must not be grouped solely
+    because they share a monitoring requester.
+    - Select only a parent_ticket_id from the candidates.
+    - If evidence is insufficient, return null.
+    - Return only valid JSON.
 
-Required JSON:
-{{
-    "duplicate_of": null,
-    "confidence": 0.0,
-    "reason": "Explain the evidence.",
-    "needs_review": true
-}}
-"""
+    Required JSON:
+    {{
+        "duplicate_of": null,
+        "confidence": 0.0,
+        "reason": "Explain the evidence.",
+        "needs_review": true
+    }}
+    """
 
     if not MODEL_DEPLOYMENT:
         raise ValueError(

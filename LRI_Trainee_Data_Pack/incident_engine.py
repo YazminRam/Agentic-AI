@@ -89,6 +89,69 @@ def symptom_tokens(text):
         if len(token) > 2 and token not in stopwords
     }
 
+def get_affected_location(ticket, employee):
+    """
+    Determine the location affected by a ticket.
+
+    Structured monitoring alerts may describe a location
+    different from the monitoring account's home location.
+    """
+
+    description = str(ticket.get("description") or "")
+    subject = str(ticket.get("subject") or "")
+
+    text = subject + " " + description
+
+    affected_region = None
+    affected_site = None
+
+    # Only interpret structured region/site fields
+    # when the ticket identifies a monitoring source.
+    is_monitoring_alert = bool(
+        re.search(
+            r"\bsource=(?:netmon|lineview-mon)\b",
+            text,
+            flags=re.IGNORECASE
+        )
+    )
+
+    if is_monitoring_alert:
+
+        region_match = re.search(
+            r"\bregion=(NA|EMEA|APAC|LATAM)\b",
+            text,
+            flags=re.IGNORECASE
+        )
+
+        site_match = re.search(
+            r"\bsite=([A-Za-z0-9-]+)",
+            text,
+            flags=re.IGNORECASE
+        )
+
+        if region_match:
+            affected_region = region_match.group(1)
+
+        if site_match:
+            affected_site = site_match.group(1)
+
+    # Ordinary tickets may explicitly identify
+    # the location where the issue occurs.
+    if not affected_site:
+        affected_site = ticket.get("site")
+
+    # Only use the employee region when no explicit
+    # affected region was provided.
+    if not affected_region:
+        affected_region = employee.get("region")
+
+    if not affected_site:
+        affected_site = employee.get("site")
+
+    return {
+        "region": affected_region,
+        "site": affected_site
+    }
 
 def match_incident(ticket, employee, service_id, incident):
     """
@@ -105,16 +168,26 @@ def match_incident(ticket, employee, service_id, incident):
 
     evidence.append("Matching service")
 
-    ticket_region = normalize(employee.get("region"))
+    affected_location = get_affected_location(
+        ticket, employee)
+
+    ticket_region = normalize(affected_location["region"])
+
     incident_region = normalize(incident.get("region"))
 
     if ticket_region and incident_region:
-        if ticket_region == incident_region:
+
+        if incident_region == "global":
+            evidence.append("Global incident covers ticket region")
+
+        elif ticket_region == incident_region:
             evidence.append("Matching region")
+
         else:
             conflicts.append("Region mismatch")
 
-    ticket_site = normalize_site(employee.get("site"))
+    ticket_site = normalize_site(affected_location["site"])
+
     incident_site = normalize_site(incident.get("site"))
 
     if ticket_site and incident_site:
@@ -161,7 +234,8 @@ def match_incident(ticket, employee, service_id, incident):
     # Conservative preliminary confidence score
     score = 0.35
 
-    if "Matching region" in evidence:
+    if ("Matching region" in evidence
+        or "Global incident covers ticket region" in evidence):
         score += 0.15
 
     if "Matching site" in evidence:
@@ -184,6 +258,19 @@ def match_incident(ticket, employee, service_id, incident):
 
     return {
         "incident_id": incident.get("incident_id"),
+
+        # Original incident evidence
+        "service_id": incident.get("service_id"),
+        "title": incident.get("title"),
+        "description": incident.get("description"),
+        "status": incident.get("status"),
+        "priority": incident.get("priority"),
+        "region": incident.get("region"),
+        "started_utc": incident.get("started_utc"),
+        "affected_sites": incident.get("affected_sites", []),
+        "workaround_kb_id": incident.get("workaround_kb_id"),
+
+        # Deterministic matching assessment
         "match_status": match_status,
         "confidence": round(score, 2),
         "evidence": evidence,

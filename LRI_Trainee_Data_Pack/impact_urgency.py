@@ -225,6 +225,36 @@ def assess_impact_urgency(ticket, incident_matches=None, employee=None, service=
 
     7. Explain the evidence supporting each
     assessment and acknowledge uncertainty.
+    
+    STRUCTURED MONITORING ALERTS:
+
+    When a ticket contains monitoring metrics,
+    evaluate the measured operational impact.
+
+    Consider:
+    - Number of affected sessions, users, or systems.
+    - Severity of the measured degradation.
+    - Whether the threshold is materially exceeded.
+    - Duration of the condition.
+    - Whether essential business operations are affected.
+
+    A confirmed widespread service degradation
+    may justify high impact even without a
+    complete service outage.
+
+    Urgency should reflect the need for intervention,
+    not merely the presence of an alert.
+
+    Do not assign P1 solely because the subject
+    contains CRITICAL or MAJOR.
+
+    If the alert reports widespread disruption
+    but does not establish complete stoppage,
+    evaluate whether high impact and medium
+    urgency are supported.
+
+    Do not invent affected-user counts or
+    business consequences absent from the evidence.
 
     EVIDENCE REQUIREMENTS:
 
