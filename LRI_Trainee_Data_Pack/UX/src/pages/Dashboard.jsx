@@ -77,9 +77,22 @@ export default function Dashboard() {
 
   const counts = { processed: 0, pending: 0, progress: 0 };
 
+  const priorityCounts = {
+    P1: 0,
+    P2: 0,
+    P3: 0,
+    P4: 0,
+  };
+
   tickets.forEach((ticket) => {
     if (counts[ticket.status] !== undefined) {
       counts[ticket.status] += 1;
+    }
+
+    const priority = String(ticket.priority || "").toUpperCase();
+
+    if (priorityCounts[priority] !== undefined) {
+      priorityCounts[priority] += 1;
     }
   });
 
@@ -176,8 +189,12 @@ export default function Dashboard() {
                 onSelect={(key) =>
                   key === statusFilter ? showView("all") : showStatus(key)
                 }
+                priorityCounts={priorityCounts}
+                prioritySelected={priorityFilter}
+                onPrioritySelect={(key) =>
+                  setPriorityFilter((current) => (current === key ? "" : key))
+                }
               />
-
               <TicketTable
                 rows={rows}
                 view={view}

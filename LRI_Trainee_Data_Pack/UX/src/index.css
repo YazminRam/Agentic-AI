@@ -1400,3 +1400,46 @@ main {
   background: #493765;
   color: #e7d5ff;
 }
+
+/* Status / Priority chart switch */
+.chart-switch {
+  display: flex;
+  gap: 6px;
+  margin: 8px 0px 0 40px;
+  padding: 4px;
+  width: fit-content;
+  border-radius: 10px;
+  background: var(--surface-soft, #f1eff7);
+}
+
+.chart-switch button {
+  border: none;
+  border-radius: 7px;
+  padding: 7px 14px;
+  background: transparent;
+  color: var(--text-muted, #756d83);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chart-switch button.active {
+  background: var(--surface, #ffffff);
+  color: var(--text, #292536);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+}
+
+.chart-switch button:focus-visible {
+  outline: 2px solid #7c4ff0;
+  outline-offset: 2px;
+}
+
+.priority-segment {
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+}
+
+.priority-swatch {
+  flex-shrink: 0;
+}
