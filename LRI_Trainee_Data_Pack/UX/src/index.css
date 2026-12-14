@@ -1111,3 +1111,292 @@ main {
   font-size: 12px;
   color: var(--muted, #756d64);
 }
+
+/* =====================================
+   LRI SMARTDESK - DARK MODE
+   ===================================== */
+
+.shell {
+  transition: background 0.25s ease, color 0.25s ease;
+}
+
+/* Dark theme colors */
+.shell[data-theme="dark"] {
+  --ink: #eeefff;
+  --ink-strong: #c7c5ff;
+  --ink-soft: #b0b2d0;
+  --line: #41445f;
+  --control: #565a7c;
+  --wash: #343753;
+  --shadow: 0 6px 20px rgb(0 0 0 / 0.3);
+
+  min-height: 100vh;
+  color: var(--ink);
+
+  background:
+    radial-gradient(60rem 16rem at 62% -5rem,
+      rgb(56 85 125 / 0.25),
+      transparent 70%),
+    radial-gradient(50rem 30rem at 100% 35%,
+      rgb(104 72 145 / 0.2),
+      transparent 70%),
+    linear-gradient(135deg, #171925, #202337);
+}
+
+/* Header */
+.shell[data-theme="dark"] .topbar {
+  color: #f1efff;
+}
+
+.shell[data-theme="dark"] .page-title {
+  border-color: #484b69;
+}
+
+.shell[data-theme="dark"] .page-title p {
+  color: #b4b5d0;
+}
+
+.shell[data-theme="dark"] .icon-btn,
+.shell[data-theme="dark"] .user-btn {
+  color: #eeeaff;
+}
+
+/* Theme toggle */
+.theme-toggle {
+  color: var(--violet);
+  transition: transform 0.2s ease;
+}
+
+.theme-toggle:hover {
+  transform: rotate(12deg);
+}
+
+.shell[data-theme="dark"] .theme-toggle {
+  color: #f9c440;
+}
+
+/* Notification and account menus */
+.shell[data-theme="dark"] .menu-panel {
+  background: #292d42;
+  color: #f1efff;
+  border: 1px solid #454967;
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.4);
+}
+
+.shell[data-theme="dark"] .menu-panel li button:hover {
+  background: #3b405c;
+}
+
+.shell[data-theme="dark"] .menu-panel li span,
+.shell[data-theme="dark"] .menu-panel-empty {
+  color: #b7bad3;
+}
+
+/* Dashboard cards */
+.shell[data-theme="dark"] .panel {
+  background: linear-gradient(160deg, #292d42, #222638);
+  border-color: #41455f;
+  box-shadow: var(--shadow);
+}
+
+.shell[data-theme="dark"] .panel-head h2,
+.shell[data-theme="dark"] .stat-label,
+.shell[data-theme="dark"] .donut-center {
+  color: #f0efff;
+}
+
+.shell[data-theme="dark"] .stat {
+  color: #f0efff;
+  border: 1px solid #454967;
+  border-radius: 1rem;
+}
+
+.shell[data-theme="dark"] .stat-all {
+  background: linear-gradient(110deg, #3b3152, #302c49);
+}
+
+.shell[data-theme="dark"] .stat-processed {
+  background: linear-gradient(110deg, #263d49, #293b4d);
+}
+
+.shell[data-theme="dark"] .stat-pending {
+  background: linear-gradient(110deg, #303652, #383653);
+}
+
+.shell[data-theme="dark"] .stat-value {
+  color: #d4d0ff;
+}
+
+/* Tabs */
+.shell[data-theme="dark"] .tab {
+  background: #292d42;
+  color: #e8e7ff;
+  border-color: #565a7c;
+}
+
+.shell[data-theme="dark"] .tab:hover,
+.shell[data-theme="dark"] .legend button:hover,
+.shell[data-theme="dark"] .legend button[aria-pressed="true"] {
+  background: #3b405c;
+}
+
+.shell[data-theme="dark"] .tab[aria-pressed="true"] {
+  background: linear-gradient(180deg, #7963db, #5542bc);
+  color: white;
+}
+
+/* Search and priority filter */
+.shell[data-theme="dark"] .search,
+.shell[data-theme="dark"] .priority-filter {
+  background: #202438;
+  color: #f0efff;
+  border-color: #565a7c;
+}
+
+.shell[data-theme="dark"] .search input {
+  color: #f0efff;
+}
+
+.shell[data-theme="dark"] .search input::placeholder {
+  color: #aeb2ce;
+}
+
+.shell[data-theme="dark"] .priority-filter option {
+  background: #292d42;
+  color: #f0efff;
+}
+
+.shell[data-theme="dark"] .filter-chip {
+  background: #3b405c;
+  color: #f0efff;
+}
+
+/* Ticket table */
+.shell[data-theme="dark"] .activity th {
+  background: #373b57;
+  color: #f1efff;
+}
+
+.shell[data-theme="dark"] .activity td {
+  color: #e6e7f5;
+  border-color: #41455f;
+}
+
+.shell[data-theme="dark"] .activity tbody tr:hover {
+  background: #343952;
+}
+
+.shell[data-theme="dark"] .c-id button {
+  color: #a5caff;
+}
+
+.shell[data-theme="dark"] .empty,
+.shell[data-theme="dark"] .table-result-count {
+  color: #b7bad3;
+}
+
+/* Ticket details panel */
+.shell[data-theme="dark"] .details {
+  background: #222638;
+  color: #f0efff;
+  border-left: 1px solid #454967;
+}
+
+.shell[data-theme="dark"] .details-head {
+  background: linear-gradient(110deg, #383252, #293d52);
+}
+
+.shell[data-theme="dark"] .details-id {
+  color: #b8b3ff;
+}
+
+.shell[data-theme="dark"] .details-body,
+.shell[data-theme="dark"] .details-foot {
+  color: #e8e8f5;
+}
+
+.shell[data-theme="dark"] .details-body h3,
+.shell[data-theme="dark"] .fields dd {
+  color: #f0efff;
+}
+
+.shell[data-theme="dark"] .fields dt,
+.shell[data-theme="dark"] .details small,
+.shell[data-theme="dark"] .details-foot p {
+  color: #b7bad3;
+}
+
+/* Notes and text areas */
+.shell[data-theme="dark"] .review-note {
+  background: #49412e;
+  color: #fff0c2;
+}
+
+.shell[data-theme="dark"] .details-foot textarea {
+  background: #292d42;
+  color: #f0efff;
+  border-color: #565a7c;
+}
+
+.shell[data-theme="dark"] .details-foot textarea::placeholder {
+  color: #aeb2ce;
+}
+
+/* Buttons */
+.shell[data-theme="dark"] .btn-ghost,
+.shell[data-theme="dark"] .page-btn {
+  background: #292d42;
+  color: #f0efff;
+  border-color: #565a7c;
+}
+
+.shell[data-theme="dark"] .btn-ghost:hover,
+.shell[data-theme="dark"] .page-btn:hover:enabled {
+  background: #3b405c;
+}
+
+/* Scrollbar */
+.shell[data-theme="dark"] .activity-table-wrap {
+  scrollbar-color: #7967c7 #292d42;
+}
+
+/* Smooth theme changes */
+.shell[data-theme="dark"] .panel,
+.shell[data-theme="dark"] .menu-panel,
+.shell[data-theme="dark"] .details,
+.shell[data-theme="dark"] .activity td,
+.shell[data-theme="dark"] .activity th {
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease,
+    border-color 0.25s ease;
+}
+
+/* Dark mode: readable ticket badges */
+
+.shell[data-theme="dark"] .pill-p1 {
+  background: #542d49;
+  color: #ffd6ec;
+}
+
+.shell[data-theme="dark"] .pill-p2,
+.shell[data-theme="dark"] .pill-pending {
+  background: #554321;
+  color: #ffe6a6;
+}
+
+.shell[data-theme="dark"] .pill-p3,
+.shell[data-theme="dark"] .pill-processed {
+  background: #1e4d49;
+  color: #b7f4e8;
+}
+
+.shell[data-theme="dark"] .pill-p4 {
+  background: #294766;
+  color: #d6e9ff;
+}
+
+.shell[data-theme="dark"] .pill-progress {
+  background: #493765;
+  color: #e7d5ff;
+}

@@ -44,6 +44,19 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  // Remember the user's theme preference.
+  const [theme, setTheme] = useState(
+    () => localStorage.getItem("lri-theme") || "light",
+  );
+
+  useEffect(() => {
+    localStorage.setItem("lri-theme", theme);
+  }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme((current) => (current === "light" ? "dark" : "light"));
+  };
+
   async function loadTickets() {
     try {
       setLoading(true);
@@ -115,7 +128,7 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="shell">
+    <div className="shell" data-theme={theme}>
       <Header
         user={USER}
         pending={tickets
@@ -129,6 +142,8 @@ export default function Dashboard() {
           showView("all");
           loadTickets();
         }}
+        theme={theme}
+        onToggleTheme={toggleTheme}
       />
 
       <main>
