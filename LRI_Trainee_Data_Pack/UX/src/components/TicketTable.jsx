@@ -12,6 +12,8 @@ export default function TicketTable({
   onClearStatus,
   query,
   onQuery,
+  priorityFilter,
+  onPriorityChange,
   resultCount,
   onOpenTicket,
 }) {
@@ -27,7 +29,9 @@ export default function TicketTable({
         <span className="head-clock">
           <Icon name="clock" size={36} />
         </span>
+
         <h2 id="activity-title">Recent Activity &amp; Approvals</h2>
+
         <div className="tabs" role="group" aria-label="Activity view">
           {tabs.map(([key, label]) => (
             <button
@@ -53,6 +57,22 @@ export default function TicketTable({
             placeholder="Search tickets"
             aria-label="Search tickets"
           />
+        </label>
+
+        <label className="priority-filter-label">
+          <span>Priority:</span>
+          <select
+            className="priority-filter"
+            value={priorityFilter}
+            onChange={(e) => onPriorityChange(e.target.value)}
+            aria-label="Filter tickets by priority"
+          >
+            <option value="">All Priorities</option>
+            <option value="P1">P1 - Critical</option>
+            <option value="P2">P2 - High</option>
+            <option value="P3">P3 - Medium</option>
+            <option value="P4">P4 - Low</option>
+          </select>
         </label>
 
         {statusFilter && (
@@ -84,6 +104,7 @@ export default function TicketTable({
             {rows.map(({ key, time, text, ticket }) => (
               <tr key={key} onClick={() => onOpenTicket(ticket.id)}>
                 <td className="c-time">{formatTime(time)}</td>
+
                 <td className="c-id">
                   <button
                     type="button"
@@ -96,10 +117,13 @@ export default function TicketTable({
                     {ticket.id}
                   </button>
                 </td>
+
                 <td className="c-text">{text}</td>
+
                 <td className="c-priority">
                   <PriorityBadge value={ticket.priority} />
                 </td>
+
                 <td className="c-status">
                   <StatusBadge status={ticket.status} />
                 </td>
@@ -111,16 +135,16 @@ export default function TicketTable({
         {rows.length === 0 && (
           <p className="empty">
             {query
-              ? `No tickets match “${query}”.`
-              : "Nothing is waiting here right now."}
+              ? `No tickets match "${query}".`
+              : priorityFilter
+                ? `No tickets found with priority ${priorityFilter}.`
+                : "No tickets found."}
           </p>
         )}
-      </div>
 
-      <div className="table-footer">
-        <span aria-live="polite">
-          {resultCount} {resultCount === 1 ? "result" : "results"}
-        </span>
+        <div className="table-result-count">
+          Showing {resultCount} matching tickets
+        </div>
       </div>
     </section>
   );

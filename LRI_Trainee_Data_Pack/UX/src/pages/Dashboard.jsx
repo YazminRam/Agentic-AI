@@ -38,6 +38,7 @@ export default function Dashboard() {
   const [tickets, setTickets] = useState([]);
   const [view, setView] = useState("all");
   const [statusFilter, setStatusFilter] = useState(null);
+  const [priorityFilter, setPriorityFilter] = useState("");
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -76,7 +77,7 @@ export default function Dashboard() {
   };
 
   const showStatus = (status) => {
-    showView("all");
+    setView("all");
     setStatusFilter(status);
   };
 
@@ -90,6 +91,11 @@ export default function Dashboard() {
 
   const rows = buildRows(tickets, view)
     .filter(({ ticket }) => !statusFilter || ticket.status === statusFilter)
+    .filter(
+      ({ ticket }) =>
+        !priorityFilter ||
+        String(ticket.priority || "").toUpperCase() === priorityFilter,
+    )
     .filter(({ ticket, text }) =>
       [ticket.id, ticket.subject, ticket.requester, ticket.site, text]
         .join(" ")
@@ -119,6 +125,7 @@ export default function Dashboard() {
         onSelectView={showView}
         onReset={() => {
           setOpenId(null);
+          setPriorityFilter("");
           showView("all");
           loadTickets();
         }}
@@ -165,6 +172,8 @@ export default function Dashboard() {
                 onClearStatus={() => showView("all")}
                 query={query}
                 onQuery={setQuery}
+                priorityFilter={priorityFilter}
+                onPriorityChange={setPriorityFilter}
                 resultCount={rows.length}
                 onOpenTicket={setOpenId}
               />
