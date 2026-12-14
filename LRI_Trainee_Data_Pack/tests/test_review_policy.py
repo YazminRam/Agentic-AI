@@ -3,7 +3,7 @@ from agent import (
     determine_resolver_group,
     detect_conflicting_evidence
 )
-
+from agent import detect_deadline_conflict
 
 
 EMPLOYEE = {
@@ -11,6 +11,40 @@ EMPLOYEE = {
     "board_flag": False
 }
 
+def test_conflicting_deadlines_detected():
+
+    ticket = {
+        "subject": "Month-end close deadline 5pm",
+        "description": (
+            "Plant close deadline is 11:00 ET today."
+        )
+    }
+
+    assert detect_deadline_conflict(ticket) is True
+
+
+def test_different_milestones_not_conflicting():
+
+    ticket = {
+        "subject": "Meeting starts at 9am",
+        "description": (
+            "Report is due at 12pm."
+        )
+    }
+
+    assert detect_deadline_conflict(ticket) is False
+
+
+def test_single_deadline_not_conflicting():
+
+    ticket = {
+        "subject": "Close deadline 5pm",
+        "description": (
+            "Journal posting is blocked."
+        )
+    }
+
+    assert detect_deadline_conflict(ticket) is False
 
 def test_p2_requires_human_review():
     result = check_human_review(

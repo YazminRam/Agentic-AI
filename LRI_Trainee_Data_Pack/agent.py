@@ -15,6 +15,7 @@ import csv
 import json
 from pathlib import Path
 import uuid
+import re
 
 from agent_reasoning import classify_ticket, correlate_incidents, validate_duplicate
 from agent_tools import (get_employee_context,
@@ -429,6 +430,53 @@ def determine_resolver_group(
 
     return service["default_resolver_group_id"]
 
+
+def detect_deadline_conflict(ticket):
+    """
+    Detect conflicting explicit deadline times.
+
+    This is intentionally conservative:
+    both subject and description must mention
+    a deadline and provide different times.
+    """
+
+    subject = str(ticket.get("subject") or "")
+    description = str(ticket.get("description") or "")
+
+    deadline_words = (
+        "deadline",
+        "due",
+        "close"
+    )
+
+    subject_lower = subject.casefold()
+    description_lower = description.casefold()
+
+    if not any(word in subject_lower for word in deadline_words):
+        return False
+
+    if not any(word in description_lower for word in deadline_words):
+        return False
+
+    time_pattern = (
+        r"\b(?:1[0-2]|0?[1-9])"
+        r"(?::[0-5][0-9])?"
+        r"\s*(?:am|pm|et|utc)\b"
+    )
+
+    subject_times = set(
+        re.findall(time_pattern, subject_lower)
+    )
+
+    description_times = set(
+        re.findall(time_pattern, description_lower)
+    )
+
+    if not subject_times or not description_times:
+        return False
+
+    return subject_times.isdisjoint(description_times)
+
 # ==========================================
 # EVIDENCE CONFLICT DETECTION
 # ==========================================
@@ -476,7 +524,10 @@ def detect_conflicting_evidence(
 
         # Weak or rejected incident candidates do not
         # establish conflicting ticket evidence.
-        return identity_site_conflict
+        deadline_conflict = detect_deadline_conflict(ticket)
+
+        return (identity_site_conflict
+                or deadline_conflict)
 
 
 def triage_ticket(ticket_id):
@@ -839,51 +890,15 @@ def triage_ticket(ticket_id):
 
     # Incident candidate mismatches are not automatically
     # contradictions in the ticket's evidence.
-    # Preserve them for correlation validation instead.
 
-    incident_conflicts = False
+    assessment_requires_review = (assessment.get("needs_review") is True)
 
-    assessment_requires_review = (
-        assessment.get("needs_review") is True
-    )
-
-    ticket_site = str(
-        ticket.get("site") or ""
-    ).strip().casefold()
-
-    employee_site = str(
-        employee.get("site") or ""
-    ).strip().casefold()
-
-    site_mismatch = (
-        bool(ticket_site)
-        and bool(employee_site)
-        and ticket_site != employee_site
-    )
-
-    is_system_account = (
-        str(employee.get("employee_id") or "") == "E19999"
-    )
-
-    identity_sensitive = (
-        service["service_id"] == "SVC-IAM"
-        and subcategory in {
-            "mfa_issue",
-            "password_reset",
-            "account_lockout"
-        }
-    )
-
-    identity_site_conflict = (
-        site_mismatch
-        and not is_system_account
-        and identity_sensitive
-    )
-
-    conflicting_evidence = (
-        incident_conflicts
-        or identity_site_conflict
-    )
+    conflicting_evidence = detect_conflicting_evidence(
+        ticket=ticket,
+        employee=employee,
+        service=service,
+        subcategory=subcategory,
+        incident_matches=incident_matches)
 
 
     # =========================================
