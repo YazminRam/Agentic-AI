@@ -1,0 +1,13 @@
+# The deployable web app is the Vite + React dashboard in LRI_Trainee_Data_Pack/UX.
+# The Python agent code elsewhere in the repository is not part of the site build.
+[build]
+  base = "LRI_Trainee_Data_Pack/UX"
+  # node_modules is committed to the repository from a Windows machine: its .bin
+  # scripts are not executable on Linux and it holds Windows-only native binaries.
+  # `npm ci` replaces it with a clean install from package-lock.json before building.
+  command = "npm ci && npm run build"
+  publish = "dist"
+
+[build.environment]
+  # Vite 8 requires Node ^20.19.0 || >=22.12.0
+  NODE_VERSION = "22"
