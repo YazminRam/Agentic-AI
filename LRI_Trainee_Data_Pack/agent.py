@@ -14,6 +14,7 @@
 import csv
 import json
 from pathlib import Path
+from unittest import result
 import uuid
 
 from agent_reasoning import classify_ticket
@@ -26,6 +27,8 @@ from priority_engine import calculate_ticket_priority
 from incident_engine import find_related_incidents
 from knowledge_engine import search_knowledge_base
 from similar_ticket_engine import find_similar_tickets
+from email_service import EmailService
+
 
 
 # ============================================================
@@ -296,6 +299,8 @@ def handle_unknown_service(
 
     review_reasons = []
 
+    review_reasons.append("unknown_service")
+
     if priority in ("P1", "P2"):
         review_reasons.append("p1_p2")
 
@@ -342,6 +347,7 @@ def handle_unknown_service(
 
     result = {
         "ticket_id": ticket_id,
+        "approval_id": approval_result["approval_id"],
         "category": classification.category,
         "subcategory": classification.subcategory,
         "service_id": None,
@@ -386,6 +392,89 @@ def handle_unknown_service(
     print("Approval:", approval_result["approval_id"])
 
     return result
+
+# ============================================================
+# EMAIL NOTIFICATIONS
+# ============================================================
+
+def send_ticket_notifications(ticket, result):
+
+    email_service = EmailService(dry_run=True)
+
+        # Retrieve employee information
+    employee = get_employee(
+        ticket["requester_id"]
+    )
+
+    # Use employee name when available
+    requester_name = (
+        employee.get("name", ticket["requester_id"])
+        if employee
+        else ticket["requester_id"]
+    )
+
+
+    # Build the email template data
+    email_ticket = {
+        "number": ticket["ticket_id"],
+        "approval_id": result.get("approval_id") or "Not available",
+
+        "requester": requester_name,
+        "requester_id": requester_name,
+        "short_description": ticket.get("subject", ""),
+        "priority": result["priority"],
+        "category": result["category"],
+        "subcategory": result["subcategory"],
+        "service_id": result["service_id"],
+        "assignment_group": result["resolver_group_id"],
+        "missing_information": ", ".join(
+            result.get("missing_info", [])
+        ),
+        "review_reason": ", ".join(
+            result.get("review_reasons", [])
+        ),
+        "confidence": result.get("confidence", ""),
+        "ticket_url": ticket.get("ticket_url", "")
+    }
+
+    # Notify requester
+    requester_sent = email_service.notify_requester(
+        email_ticket
+    )
+
+    # Check mandatory review
+    if result["mandatory_review"]:
+
+        # Notify Incident Ticket Supervisor
+        reviewer_sent = (
+            email_service.notify_mandatory_reviewer(
+                email_ticket
+            )
+        )
+
+        return {
+            "dry_run": True,
+            "requester_status": (
+            "simulated" if requester_sent else "failed"
+            ),
+            "reviewer_status": (
+            "simulated" if reviewer_sent else "failed"
+            ),
+            "assignment_status": "withheld_pending_review"
+        }
+
+    # No mandatory review required
+    # Assignment notification should only be sent
+    # after assignment has actually been completed.
+
+    return {
+        "dry_run": True,
+        "requester_status": (
+        "simulated" if requester_sent else "failed"
+        ),
+        "reviewer_status": "not_required",
+        "assignment_status": "not_sent"
+    }
 
 # ============================================================
 # STEP 8: AGENT ORCHESTRATION
@@ -893,6 +982,11 @@ def triage_ticket(ticket_id):
 
     result = {
         "ticket_id": ticket["ticket_id"],
+        "approval_id": (
+            approval_result["approval_id"]
+            if approval_result
+            else None
+        ),
         "category": category,
         "subcategory": subcategory,
         "service_id": service["service_id"],
@@ -1012,12 +1106,17 @@ def main():
     results = []
     failures = []
 
+        # ==========================================
+    # PROCESS INCOMING TICKETS
+    # ==========================================
+
     for ticket_id in ticket_ids:
 
         print(f"\nProcessing {ticket_id}...")
 
         try:
 
+            # Step 1: Run ticket triage
             result = triage_ticket(ticket_id)
 
             if result is None:
@@ -1025,12 +1124,47 @@ def main():
                     "No triage result returned"
                 )
 
+            # Step 2: Record successful triage
             results.append(result)
 
+            # Step 3: Retrieve original ticket
+            ticket = get_ticket(ticket_id)
+
+            # Step 4: Send email notifications
+            try:
+
+                notification_result = send_ticket_notifications(
+                    ticket,
+                    result
+                )
+
+                result["email_notifications"] = (
+                    notification_result
+                )
+
+                print(
+                    "Email notifications:",
+                    notification_result
+                )
+
+            except Exception as email_error:
+
+                print(
+                    f"WARNING: Email notification failed "
+                    f"for {ticket_id}: {email_error}"
+                )
+
+                result["email_notifications"] = {
+                    "status": "failed",
+                    "error": str(email_error)
+                }
+
+            # Step 5: Report successful processing
             print(f"SUCCESS: {ticket_id}")
 
         except Exception as error:
 
+            # Record failed ticket
             failures.append({
                 "ticket_id": ticket_id,
                 "error": str(error)
