@@ -38,10 +38,24 @@ export default function Dashboard() {
   const [tickets, setTickets] = useState([]);
   const [view, setView] = useState("all");
   const [statusFilter, setStatusFilter] = useState(null);
+  const [priorityFilter, setPriorityFilter] = useState("");
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  // Remember the user's theme preference.
+  const [theme, setTheme] = useState(
+    () => localStorage.getItem("lri-theme") || "light",
+  );
+
+  useEffect(() => {
+    localStorage.setItem("lri-theme", theme);
+  }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme((current) => (current === "light" ? "dark" : "light"));
+  };
 
   async function loadTickets() {
     try {
@@ -63,9 +77,22 @@ export default function Dashboard() {
 
   const counts = { processed: 0, pending: 0, progress: 0 };
 
+  const priorityCounts = {
+    P1: 0,
+    P2: 0,
+    P3: 0,
+    P4: 0,
+  };
+
   tickets.forEach((ticket) => {
     if (counts[ticket.status] !== undefined) {
       counts[ticket.status] += 1;
+    }
+
+    const priority = String(ticket.priority || "").toUpperCase();
+
+    if (priorityCounts[priority] !== undefined) {
+      priorityCounts[priority] += 1;
     }
   });
 
@@ -76,7 +103,7 @@ export default function Dashboard() {
   };
 
   const showStatus = (status) => {
-    showView("all");
+    setView("all");
     setStatusFilter(status);
   };
 
@@ -90,6 +117,11 @@ export default function Dashboard() {
 
   const rows = buildRows(tickets, view)
     .filter(({ ticket }) => !statusFilter || ticket.status === statusFilter)
+    .filter(
+      ({ ticket }) =>
+        !priorityFilter ||
+        String(ticket.priority || "").toUpperCase() === priorityFilter,
+    )
     .filter(({ ticket, text }) =>
       [ticket.id, ticket.subject, ticket.requester, ticket.site, text]
         .join(" ")
@@ -109,7 +141,7 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="shell">
+    <div className="shell" data-theme={theme}>
       <Header
         user={USER}
         pending={tickets
@@ -119,9 +151,12 @@ export default function Dashboard() {
         onSelectView={showView}
         onReset={() => {
           setOpenId(null);
+          setPriorityFilter("");
           showView("all");
           loadTickets();
         }}
+        theme={theme}
+        onToggleTheme={toggleTheme}
       />
 
       <main>
@@ -154,8 +189,12 @@ export default function Dashboard() {
                 onSelect={(key) =>
                   key === statusFilter ? showView("all") : showStatus(key)
                 }
+                priorityCounts={priorityCounts}
+                prioritySelected={priorityFilter}
+                onPrioritySelect={(key) =>
+                  setPriorityFilter((current) => (current === key ? "" : key))
+                }
               />
-
               <TicketTable
                 rows={rows}
                 view={view}
@@ -165,6 +204,8 @@ export default function Dashboard() {
                 onClearStatus={() => showView("all")}
                 query={query}
                 onQuery={setQuery}
+                priorityFilter={priorityFilter}
+                onPriorityChange={setPriorityFilter}
                 resultCount={rows.length}
                 onOpenTicket={setOpenId}
               />

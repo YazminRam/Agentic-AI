@@ -32,7 +32,7 @@ export default function TicketDetails({ ticket, onClose, onReview }) {
           <div>
             <p className="details-id">{ticket.id}</p>
             <h2 id="details-title">{ticket.subject}</h2>
-            <div className="details-badges"><PriorityBadge value={ticket.priority} /><StatusBadge status={ticket.status} /></div>
+            <div className="details-badges"><PriorityBadge value={ticket.priority} label="Suggested priority" /><StatusBadge status={ticket.status} /></div>
           </div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close ticket details"><Icon name="close" size={24} /></button>
         </div>
