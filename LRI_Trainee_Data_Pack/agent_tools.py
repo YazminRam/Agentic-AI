@@ -7,7 +7,7 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
 
-DB_PATH = BASE_DIR / "lri_helpdesk.db"
+DB_PATH = BASE_DIR.parent / "lri_helpdesk.db"
 
 def parse_bool(value):
     if isinstance(value, bool):
